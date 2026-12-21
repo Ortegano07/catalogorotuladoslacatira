@@ -16,7 +16,7 @@
   
 
   // Pega aquí la URL de tu Web App de Google Apps Script o webhook de tu CRM
-  const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz3WYTm147q9ZFckt16w6676ry50wW6xu1XzHR7FOrNtwwD70tV4UuH7BKxLrJal8DjhA/exec';
+  const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzp-Dm4SVi4wvgFw_HZ-VREIRCtWA5qjZysASNd-x4odbsWvBoSBJ0dt20QLw38s9F_Aw/exec';
 
   /** @type {Array<any>} */
   let products = [];

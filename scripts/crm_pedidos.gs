@@ -6,6 +6,12 @@
  */
 const SHEET_NAME = 'Pedidos';
 
+function doGet() {
+  return ContentService
+    .createTextOutput('CRM Pedidos Impormotos La Catira activo. Usa POST para registrar pedidos.')
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+
 function doPost(e) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
