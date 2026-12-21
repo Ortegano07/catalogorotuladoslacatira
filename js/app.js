@@ -3,6 +3,7 @@
  * - Carga catálogo (local JS o JSON)
  * - Búsqueda, filtros y orden
  * - Carrito con precio al mayor desde 6 unidades TOTALES (combinables)
+ * - Modal obligatorio de datos del cliente + registro automático en CRM
  * - Pedido por WhatsApp
  */
 (() => {
@@ -12,6 +13,9 @@
   const WHATSAPP_NUMBER = '584225557890';
   const WHATSAPP_BASE = 'https://wa.me/' + WHATSAPP_NUMBER;
   const STORAGE_KEY = 'impormotos_catira_cart_v1';
+
+  // Pega aquí la URL de tu Web App de Google Apps Script o webhook de tu CRM
+  const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz3WYTm147q9ZFckt16w6676ry50wW6xu1XzHR7FOrNtwwD70tV4UuH7BKxLrJal8DjhA/exec';
 
   /** @type {Array<any>} */
   let products = [];
@@ -61,13 +65,31 @@
   const imageModalClose = $('imageModalClose');
   const imageModalBackdrop = $('imageModalBackdrop');
 
+  // Checkout Modal DOM
+  const checkoutModal = $('checkoutModal');
+  const checkoutModalBackdrop = $('checkoutModalBackdrop');
+  const checkoutModalClose = $('checkoutModalClose');
+  const checkoutCancelBtn = $('checkoutCancelBtn');
+  const checkoutForm = $('checkoutForm');
+  const checkoutSubmitBtn = $('checkoutSubmitBtn');
+  const checkoutSummary = $('checkoutSummary');
+  const checkoutError = $('checkoutError');
+
+  const custNombre = $('custNombre');
+  const custApellido = $('custApellido');
+  const custCedula = $('custCedula');
+  const custTelefono = $('custTelefono');
+  const custEstado = $('custEstado');
+  const custCiudad = $('custCiudad');
+  const custEntrega = $('custEntrega');
+  const custObservaciones = $('custObservaciones');
+
   const footerYear = $('footerYear');
 
   // ---------- Utils ----------
   function formatPrice(value) {
     const num = Number(value);
     if (!Number.isFinite(num)) return '$0';
-    // Show decimals only when needed (e.g. 9.5 -> $9.50, 10.5 -> $10.50, 12 -> $12)
     if (Math.abs(num - Math.round(num)) < 0.0001) return '$' + Math.round(num);
     return '$' + num.toFixed(2);
   }
@@ -149,7 +171,7 @@
       for (const [k, v] of cart.entries()) obj[k] = v;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
     } catch (_) {
-      // ignore (private mode / blocked storage)
+      // ignore
     }
   }
 
@@ -173,11 +195,9 @@
 
   // ---------- Data loading ----------
   async function loadCatalog() {
-    // Prefer local JS (works on file://)
     if (window.CATALOGO && Array.isArray(window.CATALOGO.productos)) {
       return window.CATALOGO;
     }
-    // Fallback to JSON fetch (works on http/https hosting)
     const res = await fetch('data/catalogo.json', { cache: 'no-store' });
     if (!res.ok) throw new Error('No se pudo cargar data/catalogo.json');
     return await res.json();
@@ -214,7 +234,6 @@
     const brands = Array.from(new Set(items.map(p => p.marca).filter(Boolean)))
       .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
-    // Keep first option
     const keep = brandFilter.options[0];
     brandFilter.innerHTML = '';
     brandFilter.appendChild(keep);
@@ -225,6 +244,7 @@
       brandFilter.appendChild(opt);
     }
   }
+
   // ---------- Filtering / rendering ----------
   function getFilteredProducts() {
     const q = normalizeText(searchInput.value);
@@ -236,7 +256,6 @@
       if (brand !== 'todas' && p.marca !== brand) return false;
       if (type !== 'todos' && p.tipo !== type) return false;
       if (q) {
-        // All tokens must be present (name/code/brand/tags)
         const tokens = q.split(/\s+/).filter(Boolean);
         for (const token of tokens) {
           if (!p._search.includes(token)) return false;
@@ -257,12 +276,10 @@
           return a.marca.localeCompare(b.marca, 'es') || a.nombre.localeCompare(b.nombre, 'es');
         case 'relevancia':
         default:
-          // Keep original order (Excel order) but push matches with code prefix to top when searching
           return 0;
       }
     });
 
-    // If searching, do a light relevance boost (starts-with code/name first)
     if (q && sort === 'relevancia') {
       const qRaw = normalizeText(searchInput.value);
       list.sort((a, b) => scoreRelevance(b, qRaw) - scoreRelevance(a, qRaw));
@@ -281,7 +298,6 @@
     if (name.startsWith(q)) score += 40;
     if (code.includes(q)) score += 20;
     if (name.includes(q)) score += 10;
-    // token coverage
     const tokens = q.split(/\s+/).filter(Boolean);
     let hits = 0;
     for (const t of tokens) if (product._search.includes(t)) hits++;
@@ -294,7 +310,7 @@
     const totalUnits = getCartUnits();
     const wholesaleActive = isWholesale(totalUnits);
 
-    resultsCount.textContent = `Mostrando ${list.length} de ${products.length} rotulados` + (wholesaleActive ? ' ? Precio al mayor activo' : '');
+    resultsCount.textContent = `Mostrando ${list.length} de ${products.length} rotulados` + (wholesaleActive ? ' · Precio al mayor activo' : '');
 
     if (list.length === 0) {
       productGrid.innerHTML = '';
@@ -304,8 +320,7 @@
     }
 
     noResults.hidden = true;
-    const html = list.map(p => productCardHTML(p, wholesaleActive)).join('');
-    productGrid.innerHTML = html;
+    productGrid.innerHTML = list.map(p => productCardHTML(p, wholesaleActive)).join('');
     renderActiveChips();
   }
 
@@ -386,7 +401,7 @@
     activeChips.innerHTML = chips.map(chip => `
       <span class="filter-chip">
         <span>${escapeHtml(chip.label)}</span>
-        <button type="button" class="js-remove-chip" data-chip="${escapeHtml(chip.key)}" aria-label="Quitar filtro ${escapeHtml(chip.label)}">?</button>
+        <button type="button" class="js-remove-chip" data-chip="${escapeHtml(chip.key)}" aria-label="Quitar filtro ${escapeHtml(chip.label)}">×</button>
       </span>
     `).join('');
   }
@@ -414,7 +429,6 @@
     else cart.set(code, next);
     saveCart();
     syncCartUI();
-    // Update card button/qty state without losing filters
     refreshVisibleProductCards();
   }
 
@@ -447,11 +461,9 @@
   }
 
   function refreshVisibleProductCards() {
-    // Update add buttons and price tier highlights on visible cards
     const totalUnits = getCartUnits();
     const wholesaleActive = isWholesale(totalUnits);
 
-    // Update price boxes highlighting across all cards
     productGrid.querySelectorAll('.product-card').forEach(card => {
       const code = card.getAttribute('data-code');
       const qty = cart.get(code) || 0;
@@ -463,14 +475,13 @@
       }
       const priceBoxes = card.querySelectorAll('.price-box');
       if (priceBoxes.length === 2) {
-        priceBoxes[0].classList.toggle('active-tier', !wholesaleActive); // detal
-        priceBoxes[1].classList.toggle('active-tier', wholesaleActive);  // mayor
+        priceBoxes[0].classList.toggle('active-tier', !wholesaleActive);
+        priceBoxes[1].classList.toggle('active-tier', wholesaleActive);
       }
     });
 
-    // Update results count label
     const list = getFilteredProducts();
-    resultsCount.textContent = `Mostrando ${list.length} de ${products.length} rotulados` + (wholesaleActive ? ' ? Precio al mayor activo' : '');
+    resultsCount.textContent = `Mostrando ${list.length} de ${products.length} rotulados` + (wholesaleActive ? ' · Precio al mayor activo' : '');
   }
 
   function syncCartUI() {
@@ -487,13 +498,11 @@
     mobileCartCount.textContent = String(totalUnits);
     mobileCartTotal.textContent = formatPrice(total);
 
-    // Mobile bar visibility
     const hasItems = totalUnits > 0;
     mobileCartBar.classList.toggle('visible', hasItems);
     mobileCartBar.setAttribute('aria-hidden', hasItems ? 'false' : 'true');
     document.body.classList.toggle('has-cart-bar', hasItems);
 
-    // WhatsApp button
     whatsappBtn.disabled = !hasItems;
 
     renderTierStatus(totalUnits, wholesaleActive);
@@ -553,7 +562,7 @@
           <div class="cart-item-main">
             <p class="cart-item-name">${escapeHtml(p.nombre)}</p>
             <p class="cart-item-code">Código: ${escapeHtml(p.codigo)}</p>
-            <p class="cart-item-price"><strong>${formatPrice(unit)}</strong> c/u ? ${wholesaleActive ? 'Mayor' : 'Detal'}</p>
+            <p class="cart-item-price"><strong>${formatPrice(unit)}</strong> c/u · ${wholesaleActive ? 'Mayor' : 'Detal'}</p>
             <div class="cart-item-controls">
               <div class="cart-qty" aria-label="Cantidad de ${escapeHtml(p.nombre)}">
                 <button type="button" class="cart-qty-btn js-cart-dec" data-code="${escapeHtml(code)}" aria-label="Disminuir ${escapeHtml(p.nombre)}">−</button>
@@ -570,8 +579,129 @@
     cartItems.innerHTML = items.join('');
   }
 
-  // ---------- WhatsApp ----------
-  function buildWhatsAppMessage() {
+  // ---------- Checkout Form + CRM + WhatsApp ----------
+  function getCustomerData() {
+    return {
+      nombre: (custNombre?.value || '').trim(),
+      apellido: (custApellido?.value || '').trim(),
+      cedula_rif: (custCedula?.value || '').trim(),
+      telefono: (custTelefono?.value || '').trim(),
+      estado: (custEstado?.value || '').trim(),
+      ciudad: (custCiudad?.value || '').trim(),
+      modalidad_entrega: (custEntrega?.value || '').trim(),
+      observaciones: (custObservaciones?.value || '').trim(),
+    };
+  }
+
+  function validateCustomerForm() {
+    const data = getCustomerData();
+    const ok = Boolean(
+      data.nombre &&
+      data.apellido &&
+      data.cedula_rif &&
+      data.telefono &&
+      data.estado &&
+      data.ciudad
+    );
+    if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = !ok;
+    if (ok && checkoutError) {
+      checkoutError.hidden = true;
+      checkoutError.textContent = '';
+    }
+    return ok;
+  }
+
+  function openCheckoutModal() {
+    if (cart.size === 0) {
+      window.alert('Agrega al menos un rotulado a tu pedido para continuar.');
+      return;
+    }
+    const totalUnits = getCartUnits();
+    const wholesaleActive = isWholesale(totalUnits);
+    const total = getCartTotal(wholesaleActive);
+    const tierLabel = wholesaleActive ? 'Mayor (6+)' : 'Detal';
+
+    if (checkoutSummary) {
+      checkoutSummary.innerHTML = `
+        <span><strong>${totalUnits}</strong> unidad${totalUnits === 1 ? '' : 'es'} · Tarifa: <strong>${tierLabel}</strong></span>
+        <span>Total: <strong>${formatPrice(total)} USD</strong></span>
+      `;
+    }
+    if (checkoutError) {
+      checkoutError.hidden = true;
+      checkoutError.textContent = '';
+    }
+    validateCustomerForm();
+
+    checkoutModal.classList.add('open');
+    checkoutModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('drawer-open');
+    if (custNombre) custNombre.focus();
+  }
+
+  function closeCheckoutModal() {
+    checkoutModal.classList.remove('open');
+    checkoutModal.setAttribute('aria-hidden', 'true');
+    if (!cartOverlay.classList.contains('open') && !imageModal.classList.contains('open')) {
+      document.body.classList.remove('drawer-open');
+    }
+  }
+
+  function buildOrderPayload(customer) {
+    const totalUnits = getCartUnits();
+    const wholesaleActive = isWholesale(totalUnits);
+    const total = getCartTotal(wholesaleActive);
+    const tarifa = wholesaleActive ? 'Mayor (6+ unidades)' : 'Detal';
+    const productos = [];
+
+    for (const [code, qty] of cart.entries()) {
+      const p = productMap.get(code);
+      if (!p) continue;
+      const unit = getAppliedPrice(p, wholesaleActive);
+      productos.push({
+        codigo: p.codigo,
+        nombre: p.nombre,
+        cantidad: qty,
+        precio_unitario: unit,
+        subtotal: unit * qty,
+      });
+    }
+
+    return {
+      fecha_hora: new Date().toISOString(),
+      nombre: customer.nombre,
+      apellido: customer.apellido,
+      cedula_rif: customer.cedula_rif,
+      telefono: customer.telefono,
+      estado: customer.estado,
+      ciudad: customer.ciudad,
+      modalidad_entrega: customer.modalidad_entrega,
+      observaciones: customer.observaciones,
+      tarifa_aplicada: tarifa,
+      cantidad_total: totalUnits,
+      total_usd: Number(total.toFixed(2)),
+      productos,
+    };
+  }
+
+  function sendOrderToCRM(payload) {
+    if (!CRM_WEBHOOK_URL || CRM_WEBHOOK_URL.includes('PEGA_AQUI')) return;
+    try {
+      fetch(CRM_WEBHOOK_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      }).catch(() => {
+        // Silencioso para nunca bloquear la venta por WhatsApp
+      });
+    } catch (_) {
+      // Silencioso
+    }
+  }
+
+  function buildWhatsAppMessage(customer) {
     const totalUnits = getCartUnits();
     const wholesaleActive = isWholesale(totalUnits);
     const total = getCartTotal(wholesaleActive);
@@ -579,6 +709,16 @@
 
     const lines = [];
     lines.push('Hola Impormotos La Catira, quiero hacer este pedido de rotulados:');
+    lines.push('');
+    lines.push('*Datos del cliente:*');
+    lines.push(`- Nombre: ${customer.nombre}`);
+    lines.push(`- Apellido: ${customer.apellido}`);
+    lines.push(`- Cédula / RIF: ${customer.cedula_rif}`);
+    lines.push(`- Teléfono: ${customer.telefono}`);
+    lines.push(`- Estado: ${customer.estado}`);
+    lines.push(`- Ciudad: ${customer.ciudad}`);
+    if (customer.modalidad_entrega) lines.push(`- Entrega: ${customer.modalidad_entrega}`);
+    if (customer.observaciones) lines.push(`- Observaciones: ${customer.observaciones}`);
     lines.push('');
     lines.push(`*Productos (${totalUnits} unidad${totalUnits === 1 ? '' : 'es'} en total):*`);
 
@@ -597,24 +737,37 @@
     }
 
     lines.push('');
-    lines.push(`*Precio aplicado:* ${tierLabel}`);
-    lines.push(`*Total estimado:* ${formatPrice(total)}`);
+    lines.push(`*Tarifa aplicada:* ${tierLabel}`);
+    lines.push(`*Total estimado:* ${formatPrice(total)} USD`);
     lines.push('');
-    lines.push('Nota: Entiendo que es *solo venta de rotulados* y *no incluye instalación*.');
+    lines.push('Solo venta de rotulados, no incluye instalación.');
     lines.push('');
-    lines.push('Quedo atento(a) a la confirmación de disponibilidad y forma de entrega/pago. Gracias.');
+    lines.push('Quedo atento(a) a la confirmación de disponibilidad y forma de pago. Gracias.');
 
     return lines.join('\n');
   }
 
-  function openWhatsAppOrder() {
-    if (cart.size === 0) {
-      window.alert('Agrega al menos un rotulado a tu pedido para continuar.');
+  function handleCheckoutSubmit(e) {
+    e.preventDefault();
+    if (!validateCustomerForm()) {
+      if (checkoutError) {
+        checkoutError.textContent = 'Completa todos los campos obligatorios marcados con *.';
+        checkoutError.hidden = false;
+      }
       return;
     }
-    const message = buildWhatsAppMessage();
+    const customer = getCustomerData();
+    const payload = buildOrderPayload(customer);
+
+    // 1. Envío silencioso al CRM (no bloquea WhatsApp)
+    sendOrderToCRM(payload);
+
+    // 2. Abrir WhatsApp con mensaje formateado
+    const message = buildWhatsAppMessage(customer);
     const url = WHATSAPP_BASE + '?text=' + encodeURIComponent(message);
     window.open(url, '_blank', 'noopener');
+
+    closeCheckoutModal();
   }
 
   // ---------- Modal / drawer ----------
@@ -627,13 +780,15 @@
   function closeCart() {
     cartOverlay.classList.remove('open');
     cartOverlay.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('drawer-open');
+    if (!imageModal.classList.contains('open') && !checkoutModal.classList.contains('open')) {
+      document.body.classList.remove('drawer-open');
+    }
   }
 
   function openImageModal(product) {
     imageModalImg.src = product.imagen;
     imageModalImg.alt = product.nombre;
-    imageModalCaption.textContent = `${product.nombre} ? Código: ${product.codigo}`;
+    imageModalCaption.textContent = `${product.nombre} · Código: ${product.codigo}`;
     imageModal.classList.add('open');
     imageModal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('drawer-open');
@@ -643,8 +798,9 @@
     imageModal.classList.remove('open');
     imageModal.setAttribute('aria-hidden', 'true');
     imageModalImg.src = '';
-    // keep drawer-open if cart is open
-    if (!cartOverlay.classList.contains('open')) document.body.classList.remove('drawer-open');
+    if (!cartOverlay.classList.contains('open') && !checkoutModal.classList.contains('open')) {
+      document.body.classList.remove('drawer-open');
+    }
   }
 
   function closeMobileMenu() {
@@ -682,7 +838,6 @@
       renderProducts();
     });
 
-    // Product grid delegation
     productGrid.addEventListener('click', (e) => {
       const dec = e.target.closest('.js-qty-dec');
       const inc = e.target.closest('.js-qty-inc');
@@ -717,7 +872,6 @@
       }
     });
 
-    // Prevent invalid qty values
     productGrid.addEventListener('input', (e) => {
       const input = e.target.closest('.js-qty-input');
       if (!input) return;
@@ -733,7 +887,6 @@
       if (!input.value || parseInt(input.value, 10) < 1) input.value = '1';
     }, true);
 
-    // Cart open/close
     openCartBtn.addEventListener('click', openCart);
     closeCartBtn.addEventListener('click', closeCart);
     mobileCartBarBtn.addEventListener('click', openCart);
@@ -741,7 +894,6 @@
       if (e.target === cartOverlay) closeCart();
     });
 
-    // Cart actions
     cartItems.addEventListener('click', (e) => {
       const dec = e.target.closest('.js-cart-dec');
       const inc = e.target.closest('.js-cart-inc');
@@ -758,8 +910,16 @@
       }
     });
 
-    whatsappBtn.addEventListener('click', openWhatsAppOrder);
+    // Ahora "Pedir por WhatsApp" abre el modal obligatorio de cliente
+    whatsappBtn.addEventListener('click', openCheckoutModal);
     clearCartBtn.addEventListener('click', clearCart);
+
+    // Checkout modal events
+    checkoutModalClose.addEventListener('click', closeCheckoutModal);
+    checkoutModalBackdrop.addEventListener('click', closeCheckoutModal);
+    checkoutCancelBtn.addEventListener('click', closeCheckoutModal);
+    checkoutForm.addEventListener('input', validateCustomerForm);
+    checkoutForm.addEventListener('submit', handleCheckoutSubmit);
 
     // Image modal
     imageModalClose.addEventListener('click', closeImageModal);
@@ -777,6 +937,7 @@
     // Escape closes overlays
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (checkoutModal.classList.contains('open')) { closeCheckoutModal(); return; }
         if (imageModal.classList.contains('open')) { closeImageModal(); return; }
         if (cartOverlay.classList.contains('open')) { closeCart(); return; }
         if (mainNav.classList.contains('open')) { closeMobileMenu(); menuToggle.focus(); }
@@ -796,7 +957,6 @@
       products = prepareProducts(raw);
       productMap = new Map(products.map(p => [p.codigo, p]));
 
-      // Keep only cart items that still exist in catalog
       let cartChanged = false;
       for (const code of Array.from(cart.keys())) {
         if (!productMap.has(code)) { cart.delete(code); cartChanged = true; }
