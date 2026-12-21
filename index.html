@@ -466,7 +466,16 @@
           </div>
           <div class="checkout-field">
             <label for="custCedula">Cédula o RIF <span class="req">*</span></label>
-            <input type="text" id="custCedula" name="cedula_rif" required placeholder="Ej: V-12345678 / J-123456789">
+            <div class="id-input-group">
+              <select id="custCedulaTipo" name="cedula_tipo" aria-label="Tipo de documento">
+                <option value="V" selected>V</option>
+                <option value="E">E</option>
+                <option value="J">J</option>
+                <option value="G">G</option>
+                <option value="C">C</option>
+              </select>
+              <input type="text" id="custCedula" name="cedula_numero" required inputmode="numeric" pattern="[0-9]{5,12}" maxlength="12" placeholder="Ej: 31195093">
+            </div>
           </div>
           <div class="checkout-field">
             <label for="custTelefono">Teléfono / WhatsApp <span class="req">*</span></label>

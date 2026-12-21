@@ -1921,3 +1921,29 @@ a.contact-point-value:hover { color: var(--yellow); text-decoration: underline; 
     grid-template-columns: 1fr;
   }
 }
+
+.id-input-group {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.id-input-group select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid #d4d4d4;
+  background: #f9f9f9;
+  color: #111111;
+  border-radius: 10px;
+  padding: 10px 8px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.id-input-group select:focus {
+  outline: none;
+  border-color: #111111;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(250, 253, 61, 0.45);
+}

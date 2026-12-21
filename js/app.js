@@ -13,6 +13,7 @@
   const WHATSAPP_NUMBER = '584225557890';
   const WHATSAPP_BASE = 'https://wa.me/' + WHATSAPP_NUMBER;
   const STORAGE_KEY = 'impormotos_catira_cart_v1';
+  
 
   // Pega aquí la URL de tu Web App de Google Apps Script o webhook de tu CRM
   const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz3WYTm147q9ZFckt16w6676ry50wW6xu1XzHR7FOrNtwwD70tV4UuH7BKxLrJal8DjhA/exec';
@@ -38,7 +39,7 @@
   const clearFiltersBtn = $('clearFiltersBtn');
   const noResultsClear = $('noResultsClear');
   const statTotal = $('statTotal');
-
+  const custCedulaTipo = $('custCedulaTipo');
   const openCartBtn = $('openCartBtn');
   const closeCartBtn = $('closeCartBtn');
   const cartOverlay = $('cartOverlay');
@@ -581,17 +582,23 @@
 
   // ---------- Checkout Form + CRM + WhatsApp ----------
   function getCustomerData() {
-    return {
-      nombre: (custNombre?.value || '').trim(),
-      apellido: (custApellido?.value || '').trim(),
-      cedula_rif: (custCedula?.value || '').trim(),
-      telefono: (custTelefono?.value || '').trim(),
-      estado: (custEstado?.value || '').trim(),
-      ciudad: (custCiudad?.value || '').trim(),
-      modalidad_entrega: (custEntrega?.value || '').trim(),
-      observaciones: (custObservaciones?.value || '').trim(),
-    };
-  }
+  const tipo = (custCedulaTipo?.value || 'V').trim().toUpperCase();
+  const numero = (custCedula?.value || '').replace(/\D+/g, '').trim();
+  const cedula_rif = numero ? `${tipo}-${numero}` : '';
+
+  return {
+    nombre: (custNombre?.value || '').trim(),
+    apellido: (custApellido?.value || '').trim(),
+    cedula_tipo: tipo,
+    cedula_numero: numero,
+    cedula_rif,
+    telefono: (custTelefono?.value || '').trim(),
+    estado: (custEstado?.value || '').trim(),
+    ciudad: (custCiudad?.value || '').trim(),
+    modalidad_entrega: (custEntrega?.value || '').trim(),
+    observaciones: (custObservaciones?.value || '').trim(),
+  };
+}
 
   function validateCustomerForm() {
     const data = getCustomerData();
@@ -837,6 +844,18 @@
       syncSearchClear();
       renderProducts();
     });
+
+    custCedula?.addEventListener('input', () => {
+    const raw = custCedula.value.trim().toUpperCase();
+    const match = raw.match(/^([VEJGC])[-\s]*(\d+)$/);
+    if (match && custCedulaTipo) {
+      custCedulaTipo.value = match[1];
+      custCedula.value = match[2];
+      return;
+    }
+    const digitsOnly = raw.replace(/\D+/g, '');
+    if (custCedula.value !== digitsOnly) custCedula.value = digitsOnly;
+      });
 
     productGrid.addEventListener('click', (e) => {
       const dec = e.target.closest('.js-qty-dec');
