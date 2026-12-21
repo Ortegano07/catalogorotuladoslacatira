@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cargar Rotulado | Impormotos La Catira</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --yellow: #FAFD3D;
+      --black: #111111;
+      --surface: #ffffff;
+      --bg: #f3f4f6;
+      --border: #d4d4d8;
+      --muted: #52525b;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --err-bg: #fee2e2;
+      --err-fg: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Outfit', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--black);
+      padding: 20px 14px 40px;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--surface);
+      border-radius: 16px;
+      border-top: 6px solid var(--yellow);
+      box-shadow: 0 14px 36px rgba(17, 17, 17, 0.12);
+      overflow: hidden;
+    }
+    .head {
+      background: var(--black);
+      color: #fff;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .head h1 {
+      margin: 0;
+      font-family: 'Bebas Neue', sans-serif;
+      letter-spacing: 0.04em;
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--yellow);
+    }
+    .head p { margin: 4px 0 0; font-size: 0.9rem; color: #d4d4d8; }
+    .back-link {
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 8px 12px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    .back-link:hover { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
+    form { padding: 24px; display: grid; gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.88rem; font-weight: 700; }
+    .req { color: #b91c1c; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: #fafafa;
+      font: inherit;
+      font-size: 0.96rem;
+      color: var(--black);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--black);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(250, 253, 61, 0.5);
+    }
+    .hint { font-size: 0.8rem; color: var(--muted); }
+    .actions { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--yellow); color: var(--black); flex: 1 1 220px; }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #e4e4e7; color: var(--black); }
+    .status {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: none;
+    }
+    .status.ok { display: block; background: var(--ok-bg); color: var(--ok-fg); }
+    .status.err { display: block; background: var(--err-bg); color: var(--err-fg); }
+    @media (max-width: 580px) { .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <div>
+        <h1>Alta de Rotulado</h1>
+        <p>Impormotos La Catira · Autoalimentación del catálogo</p>
+      </div>
+      <a class="back-link" href="index.html">Ver catálogo</a>
+    </header>
+
+    <form id="altaForm" novalidate>
+      <div class="field">
+        <label for="token">Token de carga <span class="req">*</span></label>
+        <input type="password" id="token" required autocomplete="off" placeholder="Ingresa el token interno de carga">
+        <span class="hint">Se guarda solo en este navegador si marcas recordar; nunca se pide al comprador.</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="codigo">Código <span class="req">*</span></label>
+          <input type="text" id="codigo" required placeholder="Ej: 1070204099">
+        </div>
+        <div class="field">
+          <label for="marca">Marca <span class="req">*</span></label>
+          <input type="text" id="marca" list="marcasList" required placeholder="Ej: BERA, MD, TX, KLR">
+          <datalist id="marcasList">
+            <option value="BERA">
+            <option value="MD">
+            <option value="TX">
+            <option value="KLR">
+            <option value="HORSE">
+            <option value="OWEN">
+            <option value="EK">
+            <option value="YAMAHA">
+            <option value="SUZUKI">
+          </datalist>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="nombre">Nombre del rotulado <span class="req">*</span></label>
+        <input type="text" id="nombre" required placeholder="Ej: BERA SBR ROJO/NEGRO">
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="tipo">Tipo</label>
+          <select id="tipo">
+            <option value="Original">Original</option>
+            <option value="Tornasol">Tornasol</option>
+            <option value="Edición especial">Edición especial</option>
+            <option value="Estampado">Estampado</option>
+            <option value="Estándar">Estándar</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="activo">Estado en catálogo</label>
+          <select id="activo">
+            <option value="SI" selected>SI (Visible)</option>
+            <option value="NO">NO (Oculto)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="precioDetal">Precio Detal (USD) <span class="req">*</span></label>
+          <input type="number" id="precioDetal" step="0.01" min="0.01" required value="12">
+        </div>
+        <div class="field">
+          <label for="precioMayor">Precio Mayor 6+ (USD) <span class="req">*</span></label>
+          <input type="number" id="precioMayor" step="0.01" min="0.01" required value="9.5">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="imagenUrl">Ruta o URL de imagen <span class="req">*</span></label>
+        <input type="text" id="imagenUrl" required placeholder="Ej: assets/productos/1070204009.jpg o https://...">
+      </div>
+
+      <div class="field">
+        <label for="nota">Nota (opcional)</label>
+        <textarea id="nota" rows="2" placeholder="Ej: Incluye tanque y laterales"></textarea>
+      </div>
+
+      <div class="status" id="statusBox" role="status" aria-live="polite"></div>
+
+      <div class="actions">
+        <button type="submit" class="btn-primary" id="submitBtn">Guardar en catálogo</button>
+        <button type="button" class="btn-secondary" id="clearBtn">Limpiar campos</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz3WYTm147q9ZFckt16w6676ry50wW6xu1XzHR7FOrNtwwD70tV4UuH7BKxLrJal8DjhA/exec';
+      const TOKEN_STORAGE_KEY = 'impormotos_alta_token_v1';
+
+      const $ = (id) => document.getElementById(id);
+      const form = $('altaForm');
+      const statusBox = $('statusBox');
+      const submitBtn = $('submitBtn');
+
+      const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (savedToken) $('token').value = savedToken;
+
+      function showStatus(type, msg) {
+        statusBox.className = 'status ' + type;
+        statusBox.textContent = msg;
+      }
+
+      $('clearBtn').addEventListener('click', () => {
+        const tokenVal = $('token').value;
+        form.reset();
+        $('token').value = tokenVal;
+        $('precioDetal').value = '12';
+        $('precioMayor').value = '9.5';
+        statusBox.className = 'status';
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          action: 'agregar_rotulado',
+          token: $('token').value.trim(),
+          activo: $('activo').value,
+          codigo: $('codigo').value.trim(),
+          nombre: $('nombre').value.trim(),
+          marca: $('marca').value.trim().toUpperCase(),
+          tipo: $('tipo').value,
+          precio_detal: Number($('precioDetal').value),
+          precio_mayor: Number($('precioMayor').value),
+          imagen_url: $('imagenUrl').value.trim(),
+          nota: $('nota').value.trim()
+        };
+
+        if (!payload.token || !payload.codigo || !payload.nombre || !payload.marca || !payload.imagen_url || !Number.isFinite(payload.precio_detal) || payload.precio_detal <= 0) {
+          showStatus('err', 'Completa todos los campos obligatorios con valores válidos.');
+          return;
+        }
+
+        submitBtn.disabled = true;
+        showStatus('ok', 'Guardando rotulado...');
+
+        try {
+          // Apps Script redirige en POST; text/plain evita preflight CORS en GitHub Pages
+          const res = await fetch(CRM_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            throw new Error((data && data.error) || 'Token inválido o error al guardar.');
+          }
+          localStorage.setItem(TOKEN_STORAGE_KEY, payload.token);
+          showStatus('ok', `Rotulado ${payload.codigo} (${payload.nombre}) guardado en Catalogo_Rotulados.`);
+          $('codigo').value = '';
+          $('nombre').value = '';
+          $('imagenUrl').value = '';
+          $('nota').value = '';
+        } catch (err) {
+          showStatus('err', 'No se pudo guardar: ' + (err.message || String(err)));
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

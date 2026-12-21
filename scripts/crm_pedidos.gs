@@ -1,15 +1,61 @@
 /**
- * CRM de Pedidos - Impormotos La Catira
- * - Pestaña "Pedidos": 1 fila por pedido (con formato tabla y control de seguimiento a 7 días).
- * - Pestaña "Detalle_Pedidos": 1 fila por producto del pedido (fácil de filtrar/pivotear).
+ * CRM de Pedidos y Autoalimentación - Impormotos La Catira
+ * - Pestaña "Pedidos": 1 fila por pedido (con formato tabla y seguimiento a 7 días).
+ * - Pestaña "Detalle_Pedidos": 1 fila por producto del pedido.
+ * - Pestaña "Catalogo_Rotulados": catálogo autoalimentado vía cargar-rotulado.html + token.
  * - Seguimiento: activar trigger diario en enviarSeguimientos7Dias().
  */
 const SHEET_PEDIDOS = 'Pedidos';
 const SHEET_DETALLE = 'Detalle_Pedidos';
+const SHEET_CATALOGO = 'Catalogo_Rotulados';
 const FOLLOWUP_DAYS = 7;
 const ADMIN_EMAIL = Session.getActiveUser().getEmail(); // O pon tu correo fijo entre comillas
 
-function doGet() {
+function doGet(e) {
+  const action = (e && e.parameter && e.parameter.action) || '';
+
+  if (action === 'catalogo') {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_CATALOGO);
+    if (!sheet || sheet.getLastRow() < 2) {
+      return ContentService
+        .createTextOutput(JSON.stringify({ productos: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 9).getValues();
+    const productos = rows
+      .filter(r => String(r[0] || 'SI').trim().toUpperCase() !== 'NO' && (r[1] || r[2]))
+      .map(r => {
+        const codigo = String(r[1] || '').trim();
+        const nombre = String(r[2] || '').trim();
+        const marca = String(r[3] || 'OTROS').trim().toUpperCase();
+        const tipo = String(r[4] || 'Estándar').trim();
+        const precioDetal = Number(r[5] || 12);
+        const precioMayor = Number(r[6] || (precioDetal >= 15 ? 10.5 : 9.5));
+        const imagen = String(r[7] || '').trim();
+        const nota = String(r[8] || '').trim();
+
+        return {
+          id: codigo || nombre,
+          codigo,
+          nombre,
+          nombreCompleto: `ROTULADO ${nombre}`.trim(),
+          marca,
+          precioDetal,
+          precioMayor,
+          imagen,
+          imagenesExtra: [],
+          etiquetas: [tipo],
+          nota
+        };
+      });
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ productos }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   return ContentService
     .createTextOutput('CRM Pedidos Impormotos La Catira activo. Usa POST para registrar pedidos.')
     .setMimeType(ContentService.MimeType.TEXT);
@@ -17,12 +63,38 @@ function doGet() {
 
 function doPost(e) {
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheetPedidos = ensurePedidosSheet_(ss);
-    const sheetDetalle = ensureDetalleSheet_(ss);
-
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const data = JSON.parse(raw);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (data.action === 'agregar_rotulado') {
+      const expectedToken = PropertiesService.getScriptProperties().getProperty('CATALOG_ADMIN_TOKEN') || '';
+      if (!expectedToken || data.token !== expectedToken) {
+        return ContentService
+          .createTextOutput(JSON.stringify({ ok: false, error: 'Token no autorizado.' }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      const sheetCatalogo = ensureCatalogoSheet_(ss);
+      sheetCatalogo.appendRow([
+        String(data.activo || 'SI').toUpperCase(),
+        String(data.codigo || '').trim(),
+        String(data.nombre || '').trim(),
+        String(data.marca || 'OTROS').trim().toUpperCase(),
+        String(data.tipo || 'Estándar').trim(),
+        Number(data.precio_detal || 0),
+        Number(data.precio_mayor || 0),
+        String(data.imagen_url || '').trim(),
+        String(data.nota || '').trim()
+      ]);
+
+      return ContentService
+        .createTextOutput(JSON.stringify({ ok: true }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const sheetPedidos = ensurePedidosSheet_(ss);
+    const sheetDetalle = ensureDetalleSheet_(ss);
 
     const orderId = 'PED-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd-HHmmss');
     const fechaRegistro = data.fecha_hora ? new Date(data.fecha_hora) : new Date();
@@ -56,7 +128,6 @@ function doPost(e) {
     const lastRow = sheetPedidos.getLastRow();
     formatPedidosRow_(sheetPedidos, lastRow);
 
-    // Registrar cada producto como fila en Detalle_Pedidos
     productos.forEach(p => {
       const qty = Number(p.cantidad || 0);
       const unit = Number(p.precio_unitario || 0);
@@ -145,13 +216,31 @@ function enviarSeguimientos7Dias() {
     body: `Clientes con 7+ días desde su pedido en Impormotos La Catira:\n\n${lines.join('\n\n')}`
   });
 
-  // Marcar como NOTIFICADO para no repetir el correo cada día
   pendientes.forEach(p => {
     const cell = sheet.getRange(p.rowIndex, 4);
     cell.setValue('NOTIFICADO');
     cell.setBackground('#fef9c3');
     cell.setFontColor('#854d0e');
   });
+}
+
+function ensureCatalogoSheet_(ss) {
+  let sheet = ss.getSheetByName(SHEET_CATALOGO);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_CATALOGO);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow([
+      'activo', 'codigo', 'nombre', 'marca', 'tipo',
+      'precio_detal', 'precio_mayor', 'imagen_url', 'nota'
+    ]);
+    sheet.getRange(1, 1, 1, 9)
+      .setBackground('#111111')
+      .setFontColor('#FAFD3D')
+      .setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
 }
 
 function ensurePedidosSheet_(ss) {
