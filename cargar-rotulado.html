@@ -9,48 +9,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    .dropzone {
-      border: 2px dashed #9ca3af;
-      border-radius: 12px;
-      padding: 18px 14px;
-      text-align: center;
-      background: #fafafa;
-      cursor: pointer;
-      transition: border-color .15s ease, background .15s ease;
-    }
-    .dropzone.is-dragover {
-      border-color: var(--black);
-      background: rgba(250, 253, 61, 0.25);
-    }
-    .dropzone strong { display: block; font-size: 0.96rem; }
-    .dropzone span { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-    .preview-box {
-      display: none;
-      margin-top: 10px;
-      align-items: center;
-      gap: 12px;
-      background: #f9fafb;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-    }
-    .preview-box.is-visible { display: flex; }
-    .preview-box img {
-      width: 76px;
-      height: 76px;
-      object-fit: cover;
-      border-radius: 8px;
-      background: #fff;
-      border: 1px solid #e5e7eb;
-    }
-    .preview-meta { font-size: 0.84rem; color: var(--muted); flex: 1; min-width: 0; }
-    .btn-mini {
-      padding: 7px 10px;
-      font-size: 0.82rem;
-      border-radius: 8px;
-      background: #e4e4e7;
-      color: var(--black);
-    }
     :root {
       --yellow: #FAFD3D;
       --black: #111111;
@@ -130,6 +88,48 @@
       background: #fff;
       box-shadow: 0 0 0 3px rgba(250, 253, 61, 0.5);
     }
+    .dropzone {
+      border: 2px dashed #9ca3af;
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+      background: #fafafa;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .dropzone.is-dragover {
+      border-color: var(--black);
+      background: rgba(250, 253, 61, 0.25);
+    }
+    .dropzone strong { display: block; font-size: 0.96rem; }
+    .dropzone span { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .preview-box {
+      display: none;
+      margin-top: 10px;
+      align-items: center;
+      gap: 12px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .preview-box.is-visible { display: flex; }
+    .preview-box img {
+      width: 76px;
+      height: 76px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+    }
+    .preview-meta { font-size: 0.84rem; color: var(--muted); flex: 1; min-width: 0; }
+    .btn-mini {
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      background: #e4e4e7;
+      color: var(--black);
+    }
     .hint { font-size: 0.8rem; color: var(--muted); }
     .actions { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
     button {
@@ -169,7 +169,7 @@
       <div class="field">
         <label for="token">Token de carga <span class="req">*</span></label>
         <input type="password" id="token" required autocomplete="off" placeholder="Ingresa el token interno de carga">
-        <span class="hint">Se guarda solo en este navegador si marcas recordar; nunca se pide al comprador.</span>
+        <span class="hint">Se guarda solo en este navegador tras guardar; nunca se pide al comprador.</span>
       </div>
 
       <div class="grid-2">
@@ -231,8 +231,20 @@
       </div>
 
       <div class="field">
-        <label for="imagenUrl">Ruta o URL de imagen <span class="req">*</span></label>
-        <input type="text" id="imagenUrl" required placeholder="Ej: assets/productos/1070204009.jpg o https://...">
+        <label for="imagenFile">Imagen del rotulado <span class="req">*</span></label>
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Arrastra una imagen o toca para seleccionar">
+          <strong>Arrastra la imagen aquí o toca para elegirla</strong>
+          <span>PC y teléfono · JPG, PNG o WEBP (se optimiza automáticamente)</span>
+        </div>
+        <input type="file" id="imagenFile" accept="image/*" hidden>
+
+        <div class="preview-box" id="previewBox">
+          <img id="previewImg" alt="Vista previa del rotulado">
+          <div class="preview-meta" id="previewMeta"></div>
+          <button type="button" class="btn-mini" id="removeImgBtn">Quitar</button>
+        </div>
+
+        <input type="text" id="imagenUrl" placeholder="O pega una ruta/URL existente (ej: assets/productos/1070204009.jpg)">
       </div>
 
       <div class="field">
@@ -268,9 +280,93 @@
         statusBox.textContent = msg;
       }
 
+      const dropzone = $('dropzone');
+      const imagenFile = $('imagenFile');
+      const previewBox = $('previewBox');
+      const previewImg = $('previewImg');
+      const previewMeta = $('previewMeta');
+      let uploadedImage = null;
+
+      function clearUploadedImage() {
+        uploadedImage = null;
+        imagenFile.value = '';
+        previewImg.removeAttribute('src');
+        previewMeta.textContent = '';
+        previewBox.classList.remove('is-visible');
+      }
+
+      async function handleImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showStatus('err', 'Selecciona un archivo de imagen válido.');
+          return;
+        }
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = dataUrl;
+        });
+
+        const maxSide = 1200;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const base64 = compressedUrl.split(',')[1] || '';
+        const cleanName = (file.name || 'rotulado').replace(/\.[^.]+$/, '') + '.jpg';
+
+        uploadedImage = { base64, mimeType: 'image/jpeg', name: cleanName };
+        previewImg.src = compressedUrl;
+        previewMeta.textContent = `${cleanName} · ${canvas.width}x${canvas.height}px`;
+        previewBox.classList.add('is-visible');
+        $('imagenUrl').value = '';
+      }
+
+      dropzone.addEventListener('click', () => imagenFile.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          imagenFile.click();
+        }
+      });
+      imagenFile.addEventListener('change', () => {
+        if (imagenFile.files && imagenFile.files[0]) handleImageFile(imagenFile.files[0]);
+      });
+      ['dragenter', 'dragover'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('is-dragover');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handleImageFile(file);
+      });
+      $('removeImgBtn').addEventListener('click', clearUploadedImage);
+
       $('clearBtn').addEventListener('click', () => {
         const tokenVal = $('token').value;
         form.reset();
+        clearUploadedImage();
         $('token').value = tokenVal;
         $('precioDetal').value = '12';
         $('precioMayor').value = '9.5';
@@ -279,6 +375,7 @@
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const manualUrl = $('imagenUrl').value.trim();
         const payload = {
           action: 'agregar_rotulado',
           token: $('token').value.trim(),
@@ -289,20 +386,33 @@
           tipo: $('tipo').value,
           precio_detal: Number($('precioDetal').value),
           precio_mayor: Number($('precioMayor').value),
-          imagen_url: $('imagenUrl').value.trim(),
+          imagen_url: manualUrl,
           nota: $('nota').value.trim()
         };
 
-        if (!payload.token || !payload.codigo || !payload.nombre || !payload.marca || !payload.imagen_url || !Number.isFinite(payload.precio_detal) || payload.precio_detal <= 0) {
-          showStatus('err', 'Completa todos los campos obligatorios con valores válidos.');
+        if (
+          !payload.token ||
+          !payload.codigo ||
+          !payload.nombre ||
+          !payload.marca ||
+          (!uploadedImage && !manualUrl) ||
+          !Number.isFinite(payload.precio_detal) ||
+          payload.precio_detal <= 0
+        ) {
+          showStatus('err', 'Completa los campos obligatorios y sube o indica una imagen.');
           return;
+        }
+
+        if (uploadedImage) {
+          payload.imagen_base64 = uploadedImage.base64;
+          payload.imagen_mime = uploadedImage.mimeType;
+          payload.imagen_nombre = `${payload.codigo}_${uploadedImage.name}`;
         }
 
         submitBtn.disabled = true;
         showStatus('ok', 'Guardando rotulado...');
 
         try {
-          // Apps Script redirige en POST; text/plain evita preflight CORS en GitHub Pages
           const res = await fetch(CRM_WEBHOOK_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -318,6 +428,7 @@
           $('nombre').value = '';
           $('imagenUrl').value = '';
           $('nota').value = '';
+          clearUploadedImage();
         } catch (err) {
           showStatus('err', 'No se pudo guardar: ' + (err.message || String(err)));
         } finally {
