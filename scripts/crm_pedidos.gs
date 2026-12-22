@@ -11,19 +11,32 @@ const SHEET_CATALOGO = 'Catalogo_Rotulados';
 const FOLLOWUP_DAYS = 7;
 const ADMIN_EMAIL = Session.getActiveUser().getEmail(); // O pon tu correo fijo entre comillas
 
+function parsePrice_(value, fallback) {
+  if (typeof value === 'number') {
+    return isFinite(value) ? value : fallback;
+  }
+  const cleaned = String(value == null ? '' : value)
+    .trim()
+    .replace(',', '.')
+    .replace(/[^0-9.-]/g, '');
+  const num = Number(cleaned);
+  return isFinite(num) && cleaned !== '' ? num : fallback;
+}
+
 function doGet(e) {
-  const action = (e && e.parameter && e.parameter.action) || '';
+  const action = String((e && e.parameter && e.parameter.action) || '').trim();
 
   if (action === 'catalogo') {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(SHEET_CATALOGO);
     if (!sheet || sheet.getLastRow() < 2) {
       return ContentService
-        .createTextOutput(JSON.stringify({ productos: [] }))
+        .createTextOutput(JSON.stringify({ ok: true, productos: [], items: [] }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 9).getValues();
+    const lastCol = Math.max(sheet.getLastColumn(), 9);
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(lastCol, 9)).getValues();
     const productos = rows
       .filter(r => String(r[0] || 'SI').trim().toUpperCase() !== 'NO' && (r[1] || r[2]))
       .map(r => {
@@ -31,8 +44,8 @@ function doGet(e) {
         const nombre = String(r[2] || '').trim();
         const marca = String(r[3] || 'OTROS').trim().toUpperCase();
         const tipo = String(r[4] || 'Estándar').trim();
-        const precioDetal = Number(r[5] || 12);
-        const precioMayor = Number(r[6] || (precioDetal >= 15 ? 10.5 : 9.5));
+        const precioDetal = parsePrice_(r[5], 12);
+        const precioMayor = parsePrice_(r[6], precioDetal >= 15 ? 10.5 : 9.5);
         const imagen = String(r[7] || '').trim();
         const nota = String(r[8] || '').trim();
 
@@ -42,9 +55,13 @@ function doGet(e) {
           nombre,
           nombreCompleto: `ROTULADO ${nombre}`.trim(),
           marca,
+          tipo,
           precioDetal,
           precioMayor,
+          precio_detal: precioDetal,
+          precio_mayor: precioMayor,
           imagen,
+          imagen_url: imagen,
           imagenesExtra: [],
           etiquetas: [tipo],
           nota
@@ -52,7 +69,7 @@ function doGet(e) {
       });
 
     return ContentService
-      .createTextOutput(JSON.stringify({ productos }))
+      .createTextOutput(JSON.stringify({ ok: true, productos, items: productos }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -84,21 +101,24 @@ function doPost(e) {
         );
       }
 
+      const precioDetal = parsePrice_(data.precio_detal, 0);
+      const precioMayor = parsePrice_(data.precio_mayor, 0);
+
       const sheetCatalogo = ensureCatalogoSheet_(ss);
       sheetCatalogo.appendRow([
-        String(data.activo || 'SI').toUpperCase(),
+        String(data.activo || 'SI').trim().toUpperCase(),
         String(data.codigo || '').trim(),
         String(data.nombre || '').trim(),
         String(data.marca || 'OTROS').trim().toUpperCase(),
         String(data.tipo || 'Estándar').trim(),
-        Number(data.precio_detal || 0),
-        Number(data.precio_mayor || 0),
-        String(data.imagen_url || '').trim(),
+        precioDetal,
+        precioMayor,
+        imagenUrl,
         String(data.nota || '').trim()
       ]);
 
       return ContentService
-        .createTextOutput(JSON.stringify({ ok: true }))
+        .createTextOutput(JSON.stringify({ ok: true, imagen_url: imagenUrl }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -111,7 +131,7 @@ function doPost(e) {
 
     const productos = Array.isArray(data.productos) ? data.productos : [];
     const resumenProductos = productos
-      .map(p => `${p.codigo} (${p.cantidad}x $${Number(p.precio_unitario || 0).toFixed(2)})`)
+      .map(p => `${p.codigo} (${p.cantidad}x $${parsePrice_(p.precio_unitario, 0).toFixed(2)})`)
       .join(' | ');
 
     const rowPedidos = [
@@ -129,7 +149,7 @@ function doPost(e) {
       data.observaciones || '',
       data.tarifa_aplicada || '',
       Number(data.cantidad_total || 0),
-      Number(data.total_usd || 0),
+      parsePrice_(data.total_usd, 0),
       resumenProductos
     ];
 
@@ -139,8 +159,8 @@ function doPost(e) {
 
     productos.forEach(p => {
       const qty = Number(p.cantidad || 0);
-      const unit = Number(p.precio_unitario || 0);
-      const subtotal = Number(p.subtotal != null ? p.subtotal : qty * unit);
+      const unit = parsePrice_(p.precio_unitario, 0);
+      const subtotal = p.subtotal != null ? parsePrice_(p.subtotal, qty * unit) : qty * unit;
       sheetDetalle.appendRow([
         orderId,
         fechaRegistro,
@@ -205,7 +225,7 @@ function enviarSeguimientos7Dias() {
         nombre,
         cedula,
         telefono: row[7] || '',
-        total: Number(row[14] || 0),
+        total: parsePrice_(row[14], 0),
         productos: row[15] || '',
         waLink
       });
@@ -346,7 +366,8 @@ function saveCatalogImageToDrive_(base64Data, mimeType, fileName) {
   const folders = DriveApp.getFoldersByName(folderName);
   const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
 
-  const bytes = Utilities.base64Decode(base64Data);
+  const normalizedBase64 = String(base64Data || '').replace(/^data:[^;]+;base64,/, '');
+  const bytes = Utilities.base64Decode(normalizedBase64);
   const blob = Utilities.newBlob(bytes, mimeType, fileName);
   const file = folder.createFile(blob);
 
