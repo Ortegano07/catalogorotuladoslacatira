@@ -9,6 +9,48 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
+    .dropzone {
+      border: 2px dashed #9ca3af;
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+      background: #fafafa;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .dropzone.is-dragover {
+      border-color: var(--black);
+      background: rgba(250, 253, 61, 0.25);
+    }
+    .dropzone strong { display: block; font-size: 0.96rem; }
+    .dropzone span { display: block; font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .preview-box {
+      display: none;
+      margin-top: 10px;
+      align-items: center;
+      gap: 12px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .preview-box.is-visible { display: flex; }
+    .preview-box img {
+      width: 76px;
+      height: 76px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+    }
+    .preview-meta { font-size: 0.84rem; color: var(--muted); flex: 1; min-width: 0; }
+    .btn-mini {
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      background: #e4e4e7;
+      color: var(--black);
+    }
     :root {
       --yellow: #FAFD3D;
       --black: #111111;
