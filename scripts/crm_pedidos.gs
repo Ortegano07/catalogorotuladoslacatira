@@ -157,9 +157,63 @@ function doPost(e) {
         if (!(rowIndex >= 2 && rowIndex <= sheetCatalogo.getLastRow())) {
           rowIndex = findCatalogRowByCode_(sheetCatalogo, codigoOriginal);
         }
-        if (rowIndex < 2) {
-          return jsonResponse_({ ok: false, error: 'No se encontró el rotulado a editar.' });
+
+        let imagenUrl = String(data.imagen_url || '').trim();
+        if (data.imagen_base64) {
+          imagenUrl = saveCatalogImageToDrive_(
+            data.imagen_base64,
+            data.imagen_mime || 'image/jpeg',
+            data.imagen_nombre || `${data.codigo || codigoOriginal || 'rotulado'}.jpg`
+          );
         }
+
+        const activo = String(data.activo || 'SI').trim().toUpperCase() === 'NO' ? 'NO' : 'SI';
+        const codigo = String(data.codigo || codigoOriginal).trim();
+        const nombre = String(data.nombre || '').trim();
+        const marca = String(data.marca || 'OTROS').trim().toUpperCase();
+        const tipo = String(data.tipo || 'Estándar').trim();
+        const precioDetal = parsePrice_(data.precio_detal, 0);
+        const precioMayor = parsePrice_(data.precio_mayor, 0);
+        const nota = String(data.nota || '').trim();
+
+        if (rowIndex >= 2) {
+          const currentRow = sheetCatalogo.getRange(rowIndex, 1, 1, 9).getValues()[0];
+          if (!imagenUrl && data.imagen_url === undefined) {
+            imagenUrl = String(currentRow[7] || '').trim();
+          }
+          sheetCatalogo.getRange(rowIndex, 1, 1, 9).setValues([[
+            activo,
+            codigo,
+            nombre,
+            marca || 'OTROS',
+            tipo || 'Estándar',
+            precioDetal,
+            precioMayor,
+            imagenUrl,
+            nota
+          ]]);
+          return jsonResponse_({ ok: true, fila: rowIndex, modo: 'actualizado', imagen_url: imagenUrl });
+        }
+
+        // Si venía del catálogo base (data/catalogo.json), se materializa en Catalogo_Rotulados
+        sheetCatalogo.appendRow([
+          activo,
+          codigo,
+          nombre,
+          marca || 'OTROS',
+          tipo || 'Estándar',
+          precioDetal,
+          precioMayor,
+          imagenUrl,
+          nota
+        ]);
+        return jsonResponse_({
+          ok: true,
+          fila: sheetCatalogo.getLastRow(),
+          modo: 'materializado',
+          imagen_url: imagenUrl
+        });
+      }
 
         const currentRow = sheetCatalogo.getRange(rowIndex, 1, 1, 9).getValues()[0];
         let imagenUrl = data.imagen_url !== undefined
@@ -212,17 +266,33 @@ function doPost(e) {
         if (!(rowIndex >= 2 && rowIndex <= sheetCatalogo.getLastRow())) {
           rowIndex = findCatalogRowByCode_(sheetCatalogo, codigo);
         }
-        if (rowIndex < 2) {
-          return jsonResponse_({ ok: false, error: 'No se encontró el rotulado a eliminar.' });
+
+        if (rowIndex >= 2) {
+          if (data.permanente === true) {
+            sheetCatalogo.deleteRow(rowIndex);
+            return jsonResponse_({ ok: true, eliminado: 'permanente', fila: rowIndex });
+          }
+          sheetCatalogo.getRange(rowIndex, 1).setValue('NO');
+          return jsonResponse_({ ok: true, eliminado: 'inactivo', fila: rowIndex });
         }
 
-        if (data.permanente === true) {
-          sheetCatalogo.deleteRow(rowIndex);
-          return jsonResponse_({ ok: true, eliminado: 'permanente', fila: rowIndex });
+        // Si es un ítem base y se pide ocultar, se inserta en Sheet con activo = 'NO'
+        if (data.permanente !== true) {
+          sheetCatalogo.appendRow([
+            'NO',
+            codigo,
+            String(data.nombre || '').trim(),
+            String(data.marca || 'OTROS').trim().toUpperCase(),
+            String(data.tipo || 'Estándar').trim(),
+            parsePrice_(data.precio_detal, 0),
+            parsePrice_(data.precio_mayor, 0),
+            String(data.imagen_url || '').trim(),
+            String(data.nota || '').trim()
+          ]);
+          return jsonResponse_({ ok: true, eliminado: 'inactivo', fila: sheetCatalogo.getLastRow() });
         }
 
-        sheetCatalogo.getRange(rowIndex, 1).setValue('NO');
-        return jsonResponse_({ ok: true, eliminado: 'inactivo', fila: rowIndex });
+        return jsonResponse_({ ok: false, error: 'Los rotulados base solo pueden ocultarse (activo = NO) o sobrescribirse editándolos.' });
       }
     }
 

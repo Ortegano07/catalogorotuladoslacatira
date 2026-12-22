@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Cargar Rotulado | Impormotos La Catira</title>
+  <title>Gestión de Rotulados | Impormotos La Catira</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -70,7 +70,38 @@
       white-space: nowrap;
     }
     .back-link:hover { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
-    form { padding: 24px; display: grid; gap: 14px; }
+
+    /* Tres pestañas */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: #18181b;
+      border-bottom: 1px solid #27272a;
+    }
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: #d4d4d8;
+      font: inherit;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 14px 12px;
+      cursor: pointer;
+      border-bottom: 4px solid transparent;
+      transition: background .15s ease, color .15s ease;
+    }
+    .tab-btn:hover { background: rgba(250, 253, 61, 0.1); color: #fff; }
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--black);
+      border-bottom-color: var(--yellow);
+    }
+
+    .panel { padding: 24px; display: grid; gap: 14px; }
+    .panel[hidden] { display: none; }
+
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 6px; }
@@ -149,7 +180,7 @@
       color: var(--black);
     }
     .hint { font-size: 0.8rem; color: var(--muted); }
-    .actions { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
     button {
       border: 0;
       border-radius: 10px;
@@ -169,26 +200,19 @@
       font-size: 0.92rem;
       font-weight: 600;
       display: none;
+      margin: 0 24px 20px;
     }
     .status.ok { display: block; background: var(--ok-bg); color: var(--ok-fg); }
     .status.err { display: block; background: var(--err-bg); color: var(--err-fg); }
 
-    /* Panel de gestión */
-    .admin-panel {
-      border-top: 2px solid #e4e4e7;
-      padding: 24px;
-      background: #fafafa;
-    }
-    .admin-head {
+    .list-toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
     }
-    .admin-head h2 { margin: 0; font-size: 1.2rem; }
-    .admin-meta { font-size: 0.86rem; color: var(--muted); margin-bottom: 12px; }
+    .list-meta { font-size: 0.86rem; color: var(--muted); }
     .table-wrap {
       overflow-x: auto;
       background: #fff;
@@ -218,7 +242,7 @@
     }
     .pill-si { background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
     .pill-no { background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
-    .row-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+    .pill-src { background: #f4f4f5; color: #3f3f46; padding: 2px 7px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
 
     @media (max-width: 680px) {
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
@@ -235,18 +259,22 @@
       <a class="back-link" href="index.html">Ver catálogo</a>
     </header>
 
-    <form id="altaForm" novalidate>
-      <div class="edit-banner" id="editBanner" hidden>
-        <span id="editBannerText">Modo edición</span>
-        <button type="button" class="btn-mini" id="cancelEditBtn">Cancelar edición</button>
-      </div>
+    <nav class="tabs-bar" role="tablist" aria-label="Acciones de rotulados">
+      <button type="button" class="tab-btn" id="tabCargar" role="tab" aria-selected="true" aria-controls="panelCargar">Cargar</button>
+      <button type="button" class="tab-btn" id="tabEditar" role="tab" aria-selected="false" aria-controls="panelEditar">Editar</button>
+      <button type="button" class="tab-btn" id="tabEliminar" role="tab" aria-selected="false" aria-controls="panelEliminar">Eliminar</button>
+    </nav>
 
+    <div class="panel" style="padding-bottom:0;">
       <div class="field">
         <label for="token">Token de carga <span class="req">*</span></label>
         <input type="password" id="token" required autocomplete="off" placeholder="Ingresa el token interno de carga">
         <span class="hint">Se guarda solo en este navegador tras guardar; nunca se pide al comprador.</span>
       </div>
+    </div>
 
+    <!-- PESTAÑA 1: CARGAR -->
+    <form class="panel" id="panelCargar" role="tabpanel" aria-labelledby="tabCargar" novalidate>
       <div class="grid-2">
         <div class="field">
           <label for="codigo">Código <span class="req">*</span></label>
@@ -306,7 +334,7 @@
       </div>
 
       <div class="field">
-        <label for="imagenFile">Imagen del rotulado <span id="imgReq" class="req">*</span></label>
+        <label for="imagenFile">Imagen del rotulado <span class="req">*</span></label>
         <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Arrastra una imagen o toca para seleccionar">
           <strong>Arrastra la imagen aquí o toca para elegirla</strong>
           <span>PC y teléfono · JPG, PNG o WEBP (se optimiza automáticamente)</span>
@@ -327,54 +355,153 @@
         <textarea id="nota" rows="2" placeholder="Ej: Incluye tanque y laterales"></textarea>
       </div>
 
-      <div class="status" id="statusBox" role="status" aria-live="polite"></div>
-
       <div class="actions">
-        <button type="submit" class="btn-primary" id="submitBtn">Guardar en catálogo</button>
-        <button type="button" class="btn-secondary" id="clearBtn">Limpiar campos</button>
+        <button type="submit" class="btn-primary" id="submitCargarBtn">Guardar en catálogo</button>
+        <button type="button" class="btn-secondary" id="clearCargarBtn">Limpiar campos</button>
       </div>
     </form>
 
-    <section class="admin-panel" id="adminCatalogPanel">
-      <div class="admin-head">
-        <h2>Rotulados en Catalogo_Rotulados</h2>
-        <button type="button" class="btn-secondary" id="btnRefreshCatalog">Actualizar lista</button>
+    <!-- PESTAÑA 2: EDITAR -->
+    <section class="panel" id="panelEditar" role="tabpanel" aria-labelledby="tabEditar" hidden>
+      <div class="list-toolbar">
+        <div class="list-meta" id="editMeta">Busca un rotulado (base o del Sheet) y pulsa Editar.</div>
+        <button type="button" class="btn-secondary js-refresh">Actualizar lista</button>
       </div>
 
-      <div class="grid-3" style="margin-bottom:12px;">
-        <input type="search" id="filterQuery" placeholder="Buscar por código, nombre o nota...">
-        <select id="filterBrand">
-          <option value="">Todas las marcas</option>
-        </select>
-        <select id="filterStatus">
+      <div class="grid-3">
+        <input type="search" class="js-filter-q" placeholder="Buscar por código, nombre o nota...">
+        <select class="js-filter-brand"><option value="">Todas las marcas</option></select>
+        <select class="js-filter-status">
           <option value="TODOS">Todos (SI / NO)</option>
           <option value="SI">Solo activos (SI)</option>
           <option value="NO">Solo inactivos (NO)</option>
         </select>
       </div>
 
-      <div class="admin-meta" id="adminMeta">Cargando rotulados...</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Img</th>
+              <th>Origen</th>
+              <th>Estado</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Marca</th>
+              <th>Detal / Mayor</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody id="editTableBody"></tbody>
+        </table>
+      </div>
+
+      <form id="editForm" style="display:none;gap:14px;padding-top:10px;border-top:2px solid #e4e4e7;" novalidate>
+        <div class="edit-banner">
+          <span id="editBannerText">Editando rotulado</span>
+          <button type="button" class="btn-mini" id="cancelEditBtn">Cancelar</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="editCodigo">Código <span class="req">*</span></label>
+            <input type="text" id="editCodigo" required>
+          </div>
+          <div class="field">
+            <label for="editMarca">Marca <span class="req">*</span></label>
+            <input type="text" id="editMarca" list="marcasList" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="editNombre">Nombre del rotulado <span class="req">*</span></label>
+          <input type="text" id="editNombre" required>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="editTipo">Tipo</label>
+            <select id="editTipo">
+              <option value="Original">Original</option>
+              <option value="Tornasol">Tornasol</option>
+              <option value="Edición especial">Edición especial</option>
+              <option value="Estampado">Estampado</option>
+              <option value="Estándar">Estándar</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="editActivo">Estado en catálogo</label>
+            <select id="editActivo">
+              <option value="SI">SI (Visible)</option>
+              <option value="NO">NO (Oculto)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="editPrecioDetal">Precio Detal (USD) <span class="req">*</span></label>
+            <input type="number" id="editPrecioDetal" step="0.01" min="0.01" required>
+          </div>
+          <div class="field">
+            <label for="editPrecioMayor">Precio Mayor 6+ (USD) <span class="req">*</span></label>
+            <input type="number" id="editPrecioMayor" step="0.01" min="0.01" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="editImagenFile">Reemplazar imagen (opcional)</label>
+          <input type="file" id="editImagenFile" accept="image/*">
+          <input type="text" id="editImagenUrl" placeholder="URL / ruta de imagen">
+        </div>
+
+        <div class="field">
+          <label for="editNota">Nota</label>
+          <textarea id="editNota" rows="2"></textarea>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary" id="submitEditBtn">Guardar cambios</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PESTAÑA 3: ELIMINAR -->
+    <section class="panel" id="panelEliminar" role="tabpanel" aria-labelledby="tabEliminar" hidden>
+      <div class="list-toolbar">
+        <div class="list-meta" id="deleteMeta">Oculta (activo = NO) o elimina filas del Sheet.</div>
+        <button type="button" class="btn-secondary js-refresh">Actualizar lista</button>
+      </div>
+
+      <div class="grid-3">
+        <input type="search" class="js-filter-q" placeholder="Buscar por código, nombre o nota...">
+        <select class="js-filter-brand"><option value="">Todas las marcas</option></select>
+        <select class="js-filter-status">
+          <option value="TODOS">Todos (SI / NO)</option>
+          <option value="SI">Solo activos (SI)</option>
+          <option value="NO">Solo inactivos (NO)</option>
+        </select>
+      </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Img</th>
+              <th>Origen</th>
               <th>Estado</th>
               <th>Código</th>
               <th>Nombre</th>
               <th>Marca</th>
-              <th>Tipo</th>
-              <th>Detal / Mayor</th>
-              <th>Acciones</th>
+              <th>Acción</th>
             </tr>
           </thead>
-          <tbody id="catalogAdminBody">
-            <tr><td colspan="8" style="text-align:center;padding:16px;">Cargando...</td></tr>
-          </tbody>
+          <tbody id="deleteTableBody"></tbody>
         </table>
       </div>
     </section>
+
+    <div class="status" id="statusBox" role="status" aria-live="polite"></div>
   </div>
 
   <script>
@@ -384,16 +511,11 @@
       const TOKEN_STORAGE_KEY = 'impormotos_alta_token_v1';
 
       const $ = (id) => document.getElementById(id);
-      const form = $('altaForm');
       const statusBox = $('statusBox');
-      const submitBtn = $('submitBtn');
-      const editBanner = $('editBanner');
-      const editBannerText = $('editBannerText');
-      const imgReq = $('imgReq');
-
-      let adminItems = [];
+      let allItems = [];
       let editingItem = null;
       let uploadedImage = null;
+      let editUploadedImage = null;
 
       const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
       if (savedToken) $('token').value = savedToken;
@@ -404,82 +526,49 @@
         .replace(/[\u0300-\u036f]/g, '')
         .trim();
 
-      function escapeHtml(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
+      const escapeHtml = (str) => String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
       function showStatus(type, msg) {
         statusBox.className = 'status ' + type;
         statusBox.textContent = msg;
       }
 
-      const dropzone = $('dropzone');
-      const imagenFile = $('imagenFile');
-      const previewBox = $('previewBox');
-      const previewImg = $('previewImg');
-      const previewMeta = $('previewMeta');
-
-      function clearUploadedImage() {
-        uploadedImage = null;
-        imagenFile.value = '';
-        previewImg.removeAttribute('src');
-        previewMeta.textContent = '';
-        previewBox.classList.remove('is-visible');
-      }
-
-      function setEditingMode(item) {
-        editingItem = item || null;
-        clearUploadedImage();
-
-        if (!item) {
-          editBanner.hidden = true;
-          submitBtn.textContent = 'Guardar en catálogo';
-          imgReq.textContent = '*';
-          return;
+      function switchTab(tabName) {
+        const map = {
+          cargar: ['tabCargar', 'panelCargar'],
+          editar: ['tabEditar', 'panelEditar'],
+          eliminar: ['tabEliminar', 'panelEliminar']
+        };
+        for (const [key, [tabId, panelId]] of Object.entries(map)) {
+          const active = key === tabName;
+          $(tabId).setAttribute('aria-selected', active ? 'true' : 'false');
+          $(panelId).hidden = !active;
         }
-
-        $('codigo').value = item.codigo || '';
-        $('nombre').value = item.nombre || '';
-        $('marca').value = item.marca || 'OTROS';
-        $('tipo').value = item.tipo || 'Estándar';
-        $('activo').value = item.activo || 'SI';
-        $('precioDetal').value = item.precioDetal ?? 12;
-        $('precioMayor').value = item.precioMayor ?? 9.5;
-        $('imagenUrl').value = item.imagen_url || item.imagen || '';
-        $('nota').value = item.nota || '';
-
-        editBanner.hidden = false;
-        editBannerText.textContent = `Editando fila #${item.fila} (${item.codigo} · ${item.nombre})`;
-        submitBtn.textContent = 'Guardar cambios';
-        imgReq.textContent = '';
         statusBox.className = 'status';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
-      async function handleImageFile(file) {
-        if (!file || !file.type.startsWith('image/')) {
-          showStatus('err', 'Selecciona un archivo de imagen válido.');
-          return;
-        }
+      $('tabCargar').addEventListener('click', () => switchTab('cargar'));
+      $('tabEditar').addEventListener('click', () => switchTab('editar'));
+      $('tabEliminar').addEventListener('click', () => switchTab('eliminar'));
+
+      async function compressImageFile(file) {
         const dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
-
         const img = await new Promise((resolve, reject) => {
           const el = new Image();
           el.onload = () => resolve(el);
           el.onerror = reject;
           el.src = dataUrl;
         });
-
         const maxSide = 1200;
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         const canvas = document.createElement('canvas');
@@ -489,81 +578,94 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
         const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
-        const base64 = compressedUrl.split(',')[1] || '';
-        const cleanName = (file.name || 'rotulado').replace(/\.[^.]+$/, '') + '.jpg';
+        return {
+          compressedUrl,
+          base64: compressedUrl.split(',')[1] || '',
+          mimeType: 'image/jpeg',
+          name: (file.name || 'rotulado').replace(/\.[^.]+$/, '') + '.jpg',
+          width: canvas.width,
+          height: canvas.height
+        };
+      }
 
-        uploadedImage = { base64, mimeType: 'image/jpeg', name: cleanName };
-        previewImg.src = compressedUrl;
-        previewMeta.textContent = `${cleanName} · ${canvas.width}x${canvas.height}px`;
-        previewBox.classList.add('is-visible');
+      function clearUploadedImage() {
+        uploadedImage = null;
+        $('imagenFile').value = '';
+        $('previewImg').removeAttribute('src');
+        $('previewMeta').textContent = '';
+        $('previewBox').classList.remove('is-visible');
+      }
+
+      async function handleImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showStatus('err', 'Selecciona un archivo de imagen válido.');
+          return;
+        }
+        const res = await compressImageFile(file);
+        uploadedImage = { base64: res.base64, mimeType: res.mimeType, name: res.name };
+        $('previewImg').src = res.compressedUrl;
+        $('previewMeta').textContent = `${res.name} · ${res.width}x${res.height}px`;
+        $('previewBox').classList.add('is-visible');
         $('imagenUrl').value = '';
       }
 
-      dropzone.addEventListener('click', () => imagenFile.click());
+      const dropzone = $('dropzone');
+      dropzone.addEventListener('click', () => $('imagenFile').click());
       dropzone.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          imagenFile.click();
-        }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('imagenFile').click(); }
       });
-      imagenFile.addEventListener('change', () => {
-        if (imagenFile.files && imagenFile.files[0]) handleImageFile(imagenFile.files[0]);
+      $('imagenFile').addEventListener('change', () => {
+        if ($('imagenFile').files?.[0]) handleImageFile($('imagenFile').files[0]);
       });
-      ['dragenter', 'dragover'].forEach((ev) => {
-        dropzone.addEventListener(ev, (e) => {
-          e.preventDefault();
-          dropzone.classList.add('is-dragover');
-        });
-      });
-      ['dragleave', 'drop'].forEach((ev) => {
-        dropzone.addEventListener(ev, (e) => {
-          e.preventDefault();
-          dropzone.classList.remove('is-dragover');
-        });
-      });
+      ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); dropzone.classList.add('is-dragover');
+      }));
+      ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); dropzone.classList.remove('is-dragover');
+      }));
       dropzone.addEventListener('drop', (e) => {
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        const file = e.dataTransfer?.files?.[0];
         if (file) handleImageFile(file);
       });
       $('removeImgBtn').addEventListener('click', clearUploadedImage);
 
-      $('cancelEditBtn').addEventListener('click', () => {
-        const tokenVal = $('token').value;
-        form.reset();
-        $('token').value = tokenVal;
-        $('precioDetal').value = '12';
-        $('precioMayor').value = '9.5';
-        setEditingMode(null);
+      $('editImagenFile').addEventListener('change', async () => {
+        const file = $('editImagenFile').files?.[0];
+        if (!file) { editUploadedImage = null; return; }
+        const res = await compressImageFile(file);
+        editUploadedImage = { base64: res.base64, mimeType: res.mimeType, name: res.name };
       });
 
-      $('clearBtn').addEventListener('click', () => {
-        const tokenVal = $('token').value;
-        form.reset();
-        $('token').value = tokenVal;
-        $('precioDetal').value = '12';
-        $('precioMayor').value = '9.5';
-        statusBox.className = 'status';
-        setEditingMode(null);
-      });
-
-      function renderBrands() {
-        const sel = $('filterBrand');
-        const prev = sel.value;
-        const brands = [...new Set(adminItems.map(x => x.marca).filter(Boolean))].sort();
-        sel.innerHTML = '<option value="">Todas las marcas</option>' +
-          brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
-        sel.value = brands.includes(prev) ? prev : '';
+      function syncFilterControls(sourcePanel) {
+        const q = sourcePanel.querySelector('.js-filter-q').value;
+        const brand = sourcePanel.querySelector('.js-filter-brand').value;
+        const status = sourcePanel.querySelector('.js-filter-status').value;
+        document.querySelectorAll('.panel').forEach(p => {
+          const pq = p.querySelector('.js-filter-q');
+          const pb = p.querySelector('.js-filter-brand');
+          const ps = p.querySelector('.js-filter-status');
+          if (pq && pq !== sourcePanel.querySelector('.js-filter-q')) pq.value = q;
+          if (pb && pb !== sourcePanel.querySelector('.js-filter-brand')) pb.value = brand;
+          if (ps && ps !== sourcePanel.querySelector('.js-filter-status')) ps.value = status;
+        });
       }
 
-      function renderTable() {
-        const q = norm($('filterQuery').value);
-        const brand = $('filterBrand').value;
-        const status = $('filterStatus').value;
-        const tbody = $('catalogAdminBody');
+      function renderBrandSelects() {
+        const brands = [...new Set(allItems.map(x => x.marca).filter(Boolean))].sort();
+        document.querySelectorAll('.js-filter-brand').forEach(sel => {
+          const prev = sel.value;
+          sel.innerHTML = '<option value="">Todas las marcas</option>' +
+            brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+          sel.value = brands.includes(prev) ? prev : '';
+        });
+      }
 
-        const filtered = adminItems.filter(item => {
+      function getFilteredItems(panel) {
+        const q = norm(panel.querySelector('.js-filter-q')?.value);
+        const brand = panel.querySelector('.js-filter-brand')?.value || '';
+        const status = panel.querySelector('.js-filter-status')?.value || 'TODOS';
+        return allItems.filter(item => {
           if (status !== 'TODOS' && item.activo !== status) return false;
           if (brand && item.marca !== brand) return false;
           if (q) {
@@ -572,50 +674,87 @@
           }
           return true;
         });
-
-        $('adminMeta').textContent = `Mostrando ${filtered.length} de ${adminItems.length} rotulados en Catalogo_Rotulados.`;
-
-        if (!filtered.length) {
-          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;">Sin resultados con ese filtro.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = filtered.map(item => {
-          const pill = item.activo === 'NO'
-            ? '<span class="pill-no">NO</span>'
-            : '<span class="pill-si">SI</span>';
-          const imgSrc = escapeHtml(item.imagen || item.imagen_url || '');
-          return `
-            <tr>
-              <td>${imgSrc ? `<img class="thumb-mini" src="${imgSrc}" alt="${escapeHtml(item.nombre)}" loading="lazy">` : '—'}</td>
-              <td>${pill}</td>
-              <td><strong>${escapeHtml(item.codigo)}</strong></td>
-              <td>${escapeHtml(item.nombre)}</td>
-              <td>${escapeHtml(item.marca)}</td>
-              <td>${escapeHtml(item.tipo)}</td>
-              <td>$${escapeHtml(item.precioDetal)} / $${escapeHtml(item.precioMayor)}</td>
-              <td>
-                <div class="row-actions">
-                  <button type="button" class="btn-edit js-edit" data-fila="${item.fila}">Editar</button>
-                  <button type="button" class="btn-danger js-del" data-fila="${item.fila}" data-codigo="${escapeHtml(item.codigo)}">Eliminar</button>
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('');
       }
 
-      async function loadAdminCatalog() {
-        $('adminMeta').textContent = 'Cargando rotulados...';
+      function renderTables() {
+        const editFiltered = getFilteredItems($('panelEditar'));
+        $('editMeta').textContent = `Mostrando ${editFiltered.length} de ${allItems.length} rotulados (Base + Sheet).`;
+        $('editTableBody').innerHTML = editFiltered.length ? editFiltered.map(item => `
+          <tr>
+            <td>${item.imagen ? `<img class="thumb-mini" src="${escapeHtml(item.imagen)}" alt="" loading="lazy">` : '—'}</td>
+            <td><span class="pill-src">${escapeHtml(item.origen)}</span></td>
+            <td><span class="${item.activo === 'NO' ? 'pill-no' : 'pill-si'}">${escapeHtml(item.activo)}</span></td>
+            <td><strong>${escapeHtml(item.codigo)}</strong></td>
+            <td>${escapeHtml(item.nombre)}</td>
+            <td>${escapeHtml(item.marca)}</td>
+            <td>$${escapeHtml(item.precioDetal)} / $${escapeHtml(item.precioMayor)}</td>
+            <td><button type="button" class="btn-edit js-pick-edit" data-fila="${item.fila ?? ''}" data-codigo="${escapeHtml(item.codigo)}">Editar</button></td>
+          </tr>
+        `).join('') : '<tr><td colspan="8" style="text-align:center;padding:16px;">Sin resultados.</td></tr>';
+
+        const delFiltered = getFilteredItems($('panelEliminar'));
+        $('deleteMeta').textContent = `Mostrando ${delFiltered.length} de ${allItems.length} rotulados.`;
+        $('deleteTableBody').innerHTML = delFiltered.length ? delFiltered.map(item => `
+          <tr>
+            <td>${item.imagen ? `<img class="thumb-mini" src="${escapeHtml(item.imagen)}" alt="" loading="lazy">` : '—'}</td>
+            <td><span class="pill-src">${escapeHtml(item.origen)}</span></td>
+            <td><span class="${item.activo === 'NO' ? 'pill-no' : 'pill-si'}">${escapeHtml(item.activo)}</span></td>
+            <td><strong>${escapeHtml(item.codigo)}</strong></td>
+            <td>${escapeHtml(item.nombre)}</td>
+            <td>${escapeHtml(item.marca)}</td>
+            <td><button type="button" class="btn-danger js-pick-del" data-fila="${item.fila ?? ''}" data-codigo="${escapeHtml(item.codigo)}">Eliminar</button></td>
+          </tr>
+        `).join('') : '<tr><td colspan="7" style="text-align:center;padding:16px;">Sin resultados.</td></tr>';
+      }
+
+      async function loadCatalog() {
+        $('editMeta').textContent = 'Cargando rotulados (Sheet + base)...';
+        $('deleteMeta').textContent = 'Cargando rotulados (Sheet + base)...';
         try {
-          const res = await fetch(`${CRM_WEBHOOK_URL}?action=catalogo_admin&_=${Date.now()}`, { cache: 'no-store' });
-          const data = await res.json();
-          adminItems = Array.isArray(data?.productos) ? data.productos : [];
-          renderBrands();
-          renderTable();
+          const [baseRes, remoteRes] = await Promise.all([
+            fetch('data/catalogo.json', { cache: 'no-store' }).catch(() => null),
+            fetch(`${CRM_WEBHOOK_URL}?action=catalogo_admin&_=${Date.now()}`, { cache: 'no-store' })
+          ]);
+          const byCode = new Map();
+          if (baseRes && baseRes.ok) {
+            const baseJson = await baseRes.json();
+            for (const p of (baseJson?.productos || [])) {
+              const code = String(p.codigo || '').trim();
+              if (!code) continue;
+              const tags = Array.isArray(p.etiquetas) ? p.etiquetas : [];
+              byCode.set(code, {
+                fila: null,
+                origen: 'Base',
+                activo: 'SI',
+                codigo: code,
+                nombre: String(p.nombre || '').trim(),
+                marca: String(p.marca || 'OTROS').trim().toUpperCase(),
+                tipo: tags[0] || 'Estándar',
+                precioDetal: Number(p.precioDetal ?? 0),
+                precioMayor: Number(p.precioMayor ?? 0),
+                imagen: String(p.imagen || '').trim(),
+                imagen_url: String(p.imagen || '').trim(),
+                nota: String(p.nota || '').trim()
+              });
+            }
+          }
+          const remoteJson = await remoteRes.json();
+          for (const r of (remoteJson?.productos || [])) {
+            const code = String(r.codigo || r.id || '').trim();
+            if (!code) continue;
+            byCode.set(code, {
+              ...r,
+              origen: 'Sheet',
+              codigo: code,
+              imagen: r.imagen || r.imagen_url || '',
+              imagen_url: r.imagen_url || r.imagen || ''
+            });
+          }
+          allItems = Array.from(byCode.values());
+          renderBrandSelects();
+          renderTables();
         } catch (err) {
-          $('adminMeta').textContent = 'No se pudo cargar la lista de rotulados.';
-          $('catalogAdminBody').innerHTML = `<tr><td colspan="8" style="text-align:center;padding:16px;color:#991b1b;">${escapeHtml(err.message || String(err))}</td></tr>`;
+          $('editMeta').textContent = 'Error al cargar lista: ' + (err.message || String(err));
         }
       }
 
@@ -628,73 +767,23 @@
         return await res.json();
       }
 
-      $('btnRefreshCatalog').addEventListener('click', loadAdminCatalog);
-      $('filterQuery').addEventListener('input', renderTable);
-      $('filterBrand').addEventListener('change', renderTable);
-      $('filterStatus').addEventListener('change', renderTable);
-
-      $('catalogAdminBody').addEventListener('click', async (e) => {
-        const editBtn = e.target.closest('.js-edit');
-        const delBtn = e.target.closest('.js-del');
-
-        if (editBtn) {
-          const fila = Number(editBtn.dataset.fila);
-          const item = adminItems.find(x => Number(x.fila) === fila);
-          if (item) setEditingMode(item);
-          return;
-        }
-
-        if (delBtn) {
-          const token = $('token').value.trim();
-          if (!token) {
-            showStatus('err', 'Ingresa el token de carga antes de eliminar.');
-            $('token').focus();
-            return;
-          }
-          const fila = Number(delBtn.dataset.fila);
-          const codigo = delBtn.dataset.codigo;
-          const permanente = window.confirm(
-            `¿Eliminar PERMANENTEMENTE el rotulado ${codigo} de la hoja?\n\nAceptar = Borrar fila definitivamente\nCancelar = Solo ocultar (marcar activo = NO)`
-          );
-          if (!permanente && !window.confirm(`¿Marcar el rotulado ${codigo} como inactivo (NO) para ocultarlo del catálogo?`)) {
-            return;
-          }
-
-          delBtn.disabled = true;
-          try {
-            const resp = await postAdmin({
-              action: 'eliminar_rotulado',
-              token,
-              fila,
-              codigo,
-              permanente
-            });
-            if (!resp || !resp.ok) {
-              throw new Error((resp && resp.error) || 'No se pudo eliminar.');
-            }
-            localStorage.setItem(TOKEN_STORAGE_KEY, token);
-            if (editingItem && Number(editingItem.fila) === fila) setEditingMode(null);
-            showStatus('ok', permanente
-              ? `Rotulado ${codigo} eliminado permanentemente.`
-              : `Rotulado ${codigo} marcado como NO (oculto).`
-            );
-            await loadAdminCatalog();
-          } catch (err) {
-            showStatus('err', 'Error al eliminar: ' + (err.message || String(err)));
-          } finally {
-            delBtn.disabled = false;
-          }
-        }
+      // Cargar
+      $('clearCargarBtn').addEventListener('click', () => {
+        const tok = $('token').value;
+        $('panelCargar').reset();
+        $('token').value = tok;
+        $('precioDetal').value = '12';
+        $('precioMayor').value = '9.5';
+        clearUploadedImage();
       });
 
-      form.addEventListener('submit', async (e) => {
+      $('panelCargar').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const token = $('token').value.trim();
         const manualUrl = $('imagenUrl').value.trim();
-        const isEditing = Boolean(editingItem);
-
         const payload = {
-          action: isEditing ? 'editar_rotulado' : 'agregar_rotulado',
-          token: $('token').value.trim(),
+          action: 'agregar_rotulado',
+          token,
           activo: $('activo').value,
           codigo: $('codigo').value.trim(),
           nombre: $('nombre').value.trim(),
@@ -705,60 +794,158 @@
           imagen_url: manualUrl,
           nota: $('nota').value.trim()
         };
-
-        if (isEditing) {
-          payload.fila = editingItem.fila;
-          payload.codigo_original = editingItem.codigo;
-        }
-
-        if (
-          !payload.token ||
-          !payload.codigo ||
-          !payload.nombre ||
-          !payload.marca ||
-          (!isEditing && !uploadedImage && !manualUrl) ||
-          !Number.isFinite(payload.precio_detal) ||
-          payload.precio_detal <= 0
-        ) {
+        if (!token || !payload.codigo || !payload.nombre || !payload.marca || (!uploadedImage && !manualUrl) || !(payload.precio_detal > 0)) {
           showStatus('err', 'Completa los campos obligatorios y sube o indica una imagen.');
           return;
         }
-
         if (uploadedImage) {
           payload.imagen_base64 = uploadedImage.base64;
           payload.imagen_mime = uploadedImage.mimeType;
           payload.imagen_nombre = `${payload.codigo}_${uploadedImage.name}`;
         }
-
-        submitBtn.disabled = true;
-        showStatus('ok', isEditing ? 'Guardando cambios...' : 'Guardando rotulado...');
-
+        $('submitCargarBtn').disabled = true;
+        showStatus('ok', 'Guardando rotulado...');
         try {
           const data = await postAdmin(payload);
-          if (!data || !data.ok) {
-            throw new Error((data && data.error) || 'Token inválido o error al guardar.');
-          }
-          localStorage.setItem(TOKEN_STORAGE_KEY, payload.token);
-          showStatus('ok', isEditing
-            ? `Rotulado ${payload.codigo} actualizado en Catalogo_Rotulados.`
-            : `Rotulado ${payload.codigo} (${payload.nombre}) guardado en Catalogo_Rotulados.`
-          );
-
-          const tokenVal = $('token').value;
-          form.reset();
-          $('token').value = tokenVal;
-          $('precioDetal').value = '12';
-          $('precioMayor').value = '9.5';
-          setEditingMode(null);
-          await loadAdminCatalog();
+          if (!data?.ok) throw new Error(data?.error || 'Error al guardar.');
+          localStorage.setItem(TOKEN_STORAGE_KEY, token);
+          showStatus('ok', `Rotulado ${payload.codigo} guardado en Catalogo_Rotulados.`);
+          $('codigo').value = ''; $('nombre').value = ''; $('imagenUrl').value = ''; $('nota').value = '';
+          clearUploadedImage();
+          await loadCatalog();
         } catch (err) {
           showStatus('err', 'No se pudo guardar: ' + (err.message || String(err)));
         } finally {
-          submitBtn.disabled = false;
+          $('submitCargarBtn').disabled = false;
         }
       });
 
-      loadAdminCatalog();
+      // Editar
+      $('editTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-pick-edit');
+        if (!btn) return;
+        const fila = Number(btn.dataset.fila);
+        const codigo = btn.dataset.codigo;
+        const item = allItems.find(x => x.codigo === codigo && (x.fila == null || Number(x.fila) === fila));
+        if (!item) return;
+        editingItem = item;
+        editUploadedImage = null;
+        $('editImagenFile').value = '';
+        $('editBannerText').textContent = `Editando ${item.codigo} (${item.origen})`;
+        $('editCodigo').value = item.codigo;
+        $('editMarca').value = item.marca;
+        $('editNombre').value = item.nombre;
+        $('editTipo').value = item.tipo || 'Estándar';
+        $('editActivo').value = item.activo || 'SI';
+        $('editPrecioDetal').value = item.precioDetal ?? 12;
+        $('editPrecioMayor').value = item.precioMayor ?? 9.5;
+        $('editImagenUrl').value = item.imagen_url || item.imagen || '';
+        $('editNota').value = item.nota || '';
+        $('editForm').style.display = 'grid';
+        $('editForm').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      $('cancelEditBtn').addEventListener('click', () => {
+        editingItem = null;
+        editUploadedImage = null;
+        $('editForm').style.display = 'none';
+      });
+
+      $('editForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!editingItem) return;
+        const token = $('token').value.trim();
+        if (!token) { showStatus('err', 'Ingresa el token de carga.'); return; }
+        const payload = {
+          action: 'editar_rotulado',
+          token,
+          fila: editingItem.fila,
+          codigo_original: editingItem.codigo,
+          codigo: $('editCodigo').value.trim(),
+          marca: $('editMarca').value.trim().toUpperCase(),
+          nombre: $('editNombre').value.trim(),
+          tipo: $('editTipo').value,
+          activo: $('editActivo').value,
+          precio_detal: Number($('editPrecioDetal').value),
+          precio_mayor: Number($('editPrecioMayor').value),
+          imagen_url: $('editImagenUrl').value.trim(),
+          nota: $('editNota').value.trim()
+        };
+        if (editUploadedImage) {
+          payload.imagen_base64 = editUploadedImage.base64;
+          payload.imagen_mime = editUploadedImage.mimeType;
+          payload.imagen_nombre = `${payload.codigo}_${editUploadedImage.name}`;
+        }
+        $('submitEditBtn').disabled = true;
+        showStatus('ok', 'Guardando cambios...');
+        try {
+          const data = await postAdmin(payload);
+          if (!data?.ok) throw new Error(data?.error || 'Error al editar.');
+          localStorage.setItem(TOKEN_STORAGE_KEY, token);
+          showStatus('ok', `Rotulado ${payload.codigo} actualizado (${data.modo || 'ok'}).`);
+          editingItem = null;
+          $('editForm').style.display = 'none';
+          await loadCatalog();
+        } catch (err) {
+          showStatus('err', 'No se pudo editar: ' + (err.message || String(err)));
+        } finally {
+          $('submitEditBtn').disabled = false;
+        }
+      });
+
+      // Eliminar
+      $('deleteTableBody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('.js-pick-del');
+        if (!btn) return;
+        const token = $('token').value.trim();
+        if (!token) { showStatus('err', 'Ingresa el token de carga antes de eliminar.'); return; }
+        const fila = Number(btn.dataset.fila);
+        const codigo = btn.dataset.codigo;
+        const item = allItems.find(x => x.codigo === codigo && (x.fila == null || Number(x.fila) === fila));
+        if (!item) return;
+
+        const permanente = window.confirm(
+          `¿Eliminar PERMANENTEMENTE el rotulado ${item.codigo}?\n\nAceptar = Borrar fila del Sheet\nCancelar = Solo ocultar (activo = NO)`
+        );
+        if (!permanente && !window.confirm(`¿Ocultar ${item.codigo} (marcar activo = NO)?`)) return;
+
+        btn.disabled = true;
+        try {
+          const data = await postAdmin({
+            action: 'eliminar_rotulado',
+            token,
+            fila: item.fila,
+            codigo: item.codigo,
+            nombre: item.nombre || '',
+            marca: item.marca || 'OTROS',
+            tipo: item.tipo || 'Estándar',
+            precio_detal: item.precioDetal ?? 0,
+            precio_mayor: item.precioMayor ?? 0,
+            imagen_url: item.imagen_url || item.imagen || '',
+            nota: item.nota || '',
+            permanente
+          });
+          if (!data?.ok) throw new Error(data?.error || 'Error al eliminar.');
+          localStorage.setItem(TOKEN_STORAGE_KEY, token);
+          showStatus('ok', permanente ? `Rotulado ${item.codigo} eliminado.` : `Rotulado ${item.codigo} marcado como NO.`);
+          await loadCatalog();
+        } catch (err) {
+          showStatus('err', 'No se pudo eliminar: ' + (err.message || String(err)));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Filtros sincronizados y refresco
+      document.querySelectorAll('.panel').forEach(panel => {
+        panel.querySelectorAll('.js-filter-q, .js-filter-brand, .js-filter-status').forEach(el => {
+          el.addEventListener('input', () => { syncFilterControls(panel); renderTables(); });
+          el.addEventListener('change', () => { syncFilterControls(panel); renderTables(); });
+        });
+        panel.querySelector('.js-refresh')?.addEventListener('click', loadCatalog);
+      });
+
+      loadCatalog();
     })();
   </script>
 </body>
