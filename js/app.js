@@ -1,6 +1,6 @@
 /**
  * Impormotos La Catira - Catálogo de rotulados
- * - Carga catálogo (local JS o JSON)
+ * - Carga catálogo (local JS/JSON + fusión con Apps Script ?action=catalogo)
  * - Búsqueda, filtros y orden
  * - Carrito con precio al mayor desde 6 unidades TOTALES (combinables)
  * - Modal obligatorio de datos del cliente + registro automático en CRM
@@ -13,7 +13,6 @@
   const WHATSAPP_NUMBER = '584225557890';
   const WHATSAPP_BASE = 'https://wa.me/' + WHATSAPP_NUMBER;
   const STORAGE_KEY = 'impormotos_catira_cart_v1';
-  
 
   // Pega aquí la URL de tu Web App de Google Apps Script o webhook de tu CRM
   const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzp-Dm4SVi4wvgFw_HZ-VREIRCtWA5qjZysASNd-x4odbsWvBoSBJ0dt20QLw38s9F_Aw/exec';
@@ -195,13 +194,87 @@
   }
 
   // ---------- Data loading ----------
-  async function loadCatalog() {
-    if (window.CATALOGO && Array.isArray(window.CATALOGO.productos)) {
-      return window.CATALOGO;
+  async function fetchRemoteCatalog() {
+    if (!CRM_WEBHOOK_URL || CRM_WEBHOOK_URL.includes('PEGA_AQUI')) return null;
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+
+    try {
+      const sep = CRM_WEBHOOK_URL.includes('?') ? '&' : '?';
+      const url = `${CRM_WEBHOOK_URL}${sep}action=catalogo&_=${Date.now()}`;
+      const res = await fetch(url, {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (!res.ok) return null;
+
+      const data = await res.json();
+      const list = Array.isArray(data?.productos)
+        ? data.productos
+        : (Array.isArray(data?.items) ? data.items : null);
+
+      return Array.isArray(list) ? list : null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    const res = await fetch('data/catalogo.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error('No se pudo cargar data/catalogo.json');
-    return await res.json();
+  }
+
+  function mergeCatalogProducts(localList, remoteList) {
+    const byCode = new Map();
+
+    for (const p of (localList || [])) {
+      const key = String(p?.codigo || p?.id || '').trim();
+      if (key) byCode.set(key, { ...p });
+    }
+
+    for (const r of (remoteList || [])) {
+      const codigo = String(r?.codigo || r?.id || '').trim();
+      const nombre = String(r?.nombre || '').trim();
+      const key = codigo || nombre;
+      if (!key) continue;
+
+      const prev = byCode.get(key) || {};
+      const etiquetas = Array.isArray(r?.etiquetas) && r.etiquetas.length
+        ? r.etiquetas
+        : (r?.tipo ? [r.tipo] : (prev.etiquetas || []));
+
+      byCode.set(key, {
+        ...prev,
+        ...r,
+        codigo: codigo || prev.codigo || key,
+        nombre: nombre || prev.nombre || key,
+        marca: String(r?.marca || prev.marca || 'OTROS').trim().toUpperCase(),
+        precioDetal: Number(r?.precioDetal ?? r?.precio_detal ?? prev.precioDetal ?? 0),
+        precioMayor: Number(r?.precioMayor ?? r?.precio_mayor ?? prev.precioMayor ?? 0),
+        imagen: String(r?.imagen || r?.imagen_url || prev.imagen || '').trim(),
+        etiquetas
+      });
+    }
+
+    return Array.from(byCode.values());
+  }
+
+  async function loadCatalog() {
+    let localProducts = [];
+
+    if (window.CATALOGO && Array.isArray(window.CATALOGO.productos)) {
+      localProducts = window.CATALOGO.productos;
+    } else {
+      const res = await fetch('data/catalogo.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('No se pudo cargar data/catalogo.json');
+      const json = await res.json();
+      localProducts = Array.isArray(json.productos) ? json.productos : [];
+    }
+
+    const remoteProducts = await fetchRemoteCatalog();
+    if (remoteProducts && remoteProducts.length > 0) {
+      return { productos: mergeCatalogProducts(localProducts, remoteProducts) };
+    }
+
+    return { productos: localProducts };
   }
 
   function prepareProducts(rawProducts) {
@@ -582,23 +655,23 @@
 
   // ---------- Checkout Form + CRM + WhatsApp ----------
   function getCustomerData() {
-  const tipo = (custCedulaTipo?.value || 'V').trim().toUpperCase();
-  const numero = (custCedula?.value || '').replace(/\D+/g, '').trim();
-  const cedula_rif = numero ? `${tipo}-${numero}` : '';
+    const tipo = (custCedulaTipo?.value || 'V').trim().toUpperCase();
+    const numero = (custCedula?.value || '').replace(/\D+/g, '').trim();
+    const cedula_rif = numero ? `${tipo}-${numero}` : '';
 
-  return {
-    nombre: (custNombre?.value || '').trim(),
-    apellido: (custApellido?.value || '').trim(),
-    cedula_tipo: tipo,
-    cedula_numero: numero,
-    cedula_rif,
-    telefono: (custTelefono?.value || '').trim(),
-    estado: (custEstado?.value || '').trim(),
-    ciudad: (custCiudad?.value || '').trim(),
-    modalidad_entrega: (custEntrega?.value || '').trim(),
-    observaciones: (custObservaciones?.value || '').trim(),
-  };
-}
+    return {
+      nombre: (custNombre?.value || '').trim(),
+      apellido: (custApellido?.value || '').trim(),
+      cedula_tipo: tipo,
+      cedula_numero: numero,
+      cedula_rif,
+      telefono: (custTelefono?.value || '').trim(),
+      estado: (custEstado?.value || '').trim(),
+      ciudad: (custCiudad?.value || '').trim(),
+      modalidad_entrega: (custEntrega?.value || '').trim(),
+      observaciones: (custObservaciones?.value || '').trim(),
+    };
+  }
 
   function validateCustomerForm() {
     const data = getCustomerData();
@@ -846,16 +919,16 @@
     });
 
     custCedula?.addEventListener('input', () => {
-    const raw = custCedula.value.trim().toUpperCase();
-    const match = raw.match(/^([VEJGC])[-\s]*(\d+)$/);
-    if (match && custCedulaTipo) {
-      custCedulaTipo.value = match[1];
-      custCedula.value = match[2];
-      return;
-    }
-    const digitsOnly = raw.replace(/\D+/g, '');
-    if (custCedula.value !== digitsOnly) custCedula.value = digitsOnly;
-      });
+      const raw = custCedula.value.trim().toUpperCase();
+      const match = raw.match(/^([VEJGC])[-\s]*(\d+)$/);
+      if (match && custCedulaTipo) {
+        custCedulaTipo.value = match[1];
+        custCedula.value = match[2];
+        return;
+      }
+      const digitsOnly = raw.replace(/\D+/g, '');
+      if (custCedula.value !== digitsOnly) custCedula.value = digitsOnly;
+    });
 
     productGrid.addEventListener('click', (e) => {
       const dec = e.target.closest('.js-qty-dec');
