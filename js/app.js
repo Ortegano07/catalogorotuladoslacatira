@@ -17,6 +17,17 @@
   // Pega aquí la URL de tu Web App de Google Apps Script o webhook de tu CRM
   const CRM_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzp-Dm4SVi4wvgFw_HZ-VREIRCtWA5qjZysASNd-x4odbsWvBoSBJ0dt20QLw38s9F_Aw/exec';
 
+  const FALLBACK_IMAGE_SVG =
+    'data:image/svg+xml;charset=UTF-8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">' +
+        '<rect width="600" height="600" fill="#141414"/>' +
+        '<rect x="36" y="36" width="528" height="528" rx="20" fill="none" stroke="#FAFD3D" stroke-opacity="0.35" stroke-width="3"/>' +
+        '<text x="300" y="285" text-anchor="middle" fill="#FAFD3D" font-family="Arial, sans-serif" font-size="30" font-weight="700">IMPORMOTOS</text>' +
+        '<text x="300" y="330" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">Imagen no disponible</text>' +
+      '</svg>'
+    );
+
   /** @type {Array<any>} */
   let products = [];
   /** @type {Map<string, any>} */
@@ -118,6 +129,70 @@
       clearTimeout(t);
       t = setTimeout(() => fn(...args), delay);
     };
+  }
+
+  function extractDriveFileId(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    const patterns = [
+      /[?&]id=([a-zA-Z0-9_-]{10,})/,
+      /\/d\/([a-zA-Z0-9_-]{10,})/,
+      /\/file\/d\/([a-zA-Z0-9_-]{10,})/
+    ];
+    for (const re of patterns) {
+      const m = raw.match(re);
+      if (m && m[1]) return m[1];
+    }
+    return '';
+  }
+
+  function getImageCandidates(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return [FALLBACK_IMAGE_SVG];
+
+    const driveId = extractDriveFileId(raw);
+    const candidates = [];
+
+    if (driveId) {
+      candidates.push(`https://lh3.googleusercontent.com/d/${driveId}`);
+      candidates.push(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1000`);
+      candidates.push(`https://drive.google.com/uc?export=view&id=${driveId}`);
+    } else {
+      candidates.push(raw);
+    }
+
+    candidates.push(FALLBACK_IMAGE_SVG);
+    return Array.from(new Set(candidates));
+  }
+
+  function applyImageFallback(imgEl, originalUrl) {
+    if (!imgEl) return;
+    const candidates = getImageCandidates(originalUrl);
+    const primary = candidates[0] || FALLBACK_IMAGE_SVG;
+    const backups = candidates.slice(1);
+
+    imgEl.dataset.imgFallbacks = JSON.stringify(backups);
+    imgEl.dataset.imgFallbackIdx = '0';
+    imgEl.src = primary;
+  }
+
+  function handleImgError(imgEl) {
+    if (!imgEl) return;
+    let backups = [];
+    try {
+      backups = JSON.parse(imgEl.dataset.imgFallbacks || '[]');
+    } catch (_) {
+      backups = [];
+    }
+    const idx = Number(imgEl.dataset.imgFallbackIdx || '0');
+    if (idx < backups.length) {
+      imgEl.dataset.imgFallbackIdx = String(idx + 1);
+      imgEl.src = backups[idx];
+      return;
+    }
+    if (imgEl.src !== FALLBACK_IMAGE_SVG) {
+      imgEl.src = FALLBACK_IMAGE_SVG;
+    }
   }
 
   function getCartUnits() {
@@ -395,6 +470,10 @@
 
     noResults.hidden = true;
     productGrid.innerHTML = list.map(p => productCardHTML(p, wholesaleActive)).join('');
+    productGrid.querySelectorAll('img.product-img').forEach(imgEl => {
+      const original = imgEl.getAttribute('data-original-src') || '';
+      applyImageFallback(imgEl, original);
+    });
     renderActiveChips();
   }
 
@@ -402,7 +481,9 @@
     const code = escapeHtml(product.codigo);
     const name = escapeHtml(product.nombre);
     const brand = escapeHtml(product.marca);
-    const img = escapeHtml(product.imagen || '');
+    const candidates = getImageCandidates(product.imagen || '');
+    const img = escapeHtml(candidates[0] || FALLBACK_IMAGE_SVG);
+    const originalImg = escapeHtml(product.imagen || '');
     const type = getPrimaryTag(product);
     const typeClass = type === 'Tornasol' ? 'tornasol' : type === 'Original' ? 'original' : (type === 'Edición especial' ? 'especial' : '');
     const inCartQty = cart.get(product.codigo) || 0;
@@ -418,7 +499,7 @@
       <article class="product-card" data-code="${code}">
         <div class="product-media">
           <button type="button" class="product-img-btn js-zoom-image" data-code="${safeCodeAttr}" aria-label="Ver imagen de ${safeNameAttr}">
-            <img class="product-img" src="${img}" alt="${safeNameAttr}" loading="lazy" width="600" height="600">
+            <img class="product-img" src="${img}" data-original-src="${originalImg}" alt="${safeNameAttr}" loading="lazy" width="600" height="600">
           </button>
           <div class="product-badges">
             <span class="badge badge-brand">${brand}</span>
@@ -630,9 +711,12 @@
       if (!p) continue;
       const unit = getAppliedPrice(p, wholesaleActive);
       const subtotal = unit * qty;
+      const candidates = getImageCandidates(p.imagen || '');
+      const img = escapeHtml(candidates[0] || FALLBACK_IMAGE_SVG);
+      const originalImg = escapeHtml(p.imagen || '');
       items.push(`
         <div class="cart-item" data-code="${escapeHtml(code)}">
-          <img class="cart-item-img" src="${escapeHtml(p.imagen)}" alt="${escapeHtml(p.nombre)}" loading="lazy" width="96" height="96">
+          <img class="cart-item-img" src="${img}" data-original-src="${originalImg}" alt="${escapeHtml(p.nombre)}" loading="lazy" width="96" height="96">
           <div class="cart-item-main">
             <p class="cart-item-name">${escapeHtml(p.nombre)}</p>
             <p class="cart-item-code">Código: ${escapeHtml(p.codigo)}</p>
@@ -651,6 +735,9 @@
       `);
     }
     cartItems.innerHTML = items.join('');
+    cartItems.querySelectorAll('img.cart-item-img').forEach(imgEl => {
+      applyImageFallback(imgEl, imgEl.getAttribute('data-original-src') || '');
+    });
   }
 
   // ---------- Checkout Form + CRM + WhatsApp ----------
@@ -866,8 +953,8 @@
   }
 
   function openImageModal(product) {
-    imageModalImg.src = product.imagen;
     imageModalImg.alt = product.nombre;
+    applyImageFallback(imageModalImg, product.imagen || '');
     imageModalCaption.textContent = `${product.nombre} · Código: ${product.codigo}`;
     imageModal.classList.add('open');
     imageModal.setAttribute('aria-hidden', 'false');
@@ -877,6 +964,8 @@
   function closeImageModal() {
     imageModal.classList.remove('open');
     imageModal.setAttribute('aria-hidden', 'true');
+    imageModalImg.dataset.imgFallbacks = '[]';
+    imageModalImg.dataset.imgFallbackIdx = '0';
     imageModalImg.src = '';
     if (!cartOverlay.classList.contains('open') && !checkoutModal.classList.contains('open')) {
       document.body.classList.remove('drawer-open');
@@ -891,6 +980,13 @@
   // ---------- Events ----------
   function bindEvents() {
     const onFilterChange = debounce(() => { syncSearchClear(); renderProducts(); }, 120);
+
+    document.addEventListener('error', (e) => {
+      const target = e.target;
+      if (target && target.tagName === 'IMG') {
+        handleImgError(target);
+      }
+    }, true);
 
     searchInput.addEventListener('input', onFilterChange);
     brandFilter.addEventListener('change', () => { renderProducts(); });
