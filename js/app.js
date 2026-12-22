@@ -272,29 +272,37 @@
   async function fetchRemoteCatalog() {
     if (!CRM_WEBHOOK_URL || CRM_WEBHOOK_URL.includes('PEGA_AQUI')) return null;
 
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+    const sep = CRM_WEBHOOK_URL.includes('?') ? '&' : '?';
+    const url = `${CRM_WEBHOOK_URL}${sep}action=catalogo&_=${Date.now()}`;
 
-    try {
-      const sep = CRM_WEBHOOK_URL.includes('?') ? '&' : '?';
-      const url = `${CRM_WEBHOOK_URL}${sep}action=catalogo&_=${Date.now()}`;
-      const res = await fetch(url, {
-        cache: 'no-store',
-        signal: controller ? controller.signal : undefined
-      });
-      if (!res.ok) return null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
 
-      const data = await res.json();
-      const list = Array.isArray(data?.productos)
-        ? data.productos
-        : (Array.isArray(data?.items) ? data.items : null);
+      try {
+        const res = await fetch(url, {
+          cache: 'no-store',
+          signal: controller ? controller.signal : undefined
+        });
+        if (!res.ok) {
+          console.warn('Catálogo remoto HTTP:', res.status);
+          continue;
+        }
 
-      return Array.isArray(list) ? list : null;
-    } catch (_) {
-      return null;
-    } finally {
-      if (timer) clearTimeout(timer);
+        const data = await res.json();
+        const list = Array.isArray(data?.productos)
+          ? data.productos
+          : (Array.isArray(data?.items) ? data.items : null);
+
+        if (Array.isArray(list)) return list;
+      } catch (err) {
+        console.warn('Catálogo remoto falló (intento ' + (attempt + 1) + '):', err);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
+
+    return null;
   }
 
   function mergeCatalogProducts(localList, remoteList) {
