@@ -372,5 +372,6 @@ function saveCatalogImageToDrive_(base64Data, mimeType, fileName) {
   const file = folder.createFile(blob);
 
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return `https://drive.google.com/uc?export=view&id=${file.getId()}`;
+  const fileId = file.getId();
+  return `https://lh3.googleusercontent.com/d/${fileId}`;
 }
