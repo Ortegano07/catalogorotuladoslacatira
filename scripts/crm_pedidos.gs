@@ -75,6 +75,15 @@ function doPost(e) {
           .setMimeType(ContentService.MimeType.JSON);
       }
 
+      let imagenUrl = String(data.imagen_url || '').trim();
+      if (data.imagen_base64) {
+        imagenUrl = saveCatalogImageToDrive_(
+          data.imagen_base64,
+          data.imagen_mime || 'image/jpeg',
+          data.imagen_nombre || `${data.codigo || 'rotulado'}.jpg`
+        );
+      }
+
       const sheetCatalogo = ensureCatalogoSheet_(ss);
       sheetCatalogo.appendRow([
         String(data.activo || 'SI').toUpperCase(),
@@ -330,4 +339,17 @@ function formatPedidosRow_(sheet, rowIndex) {
 
   const statusCell = sheet.getRange(rowIndex, 4);
   statusCell.setBackground('#e0f2fe').setFontColor('#075985').setFontWeight('bold').setHorizontalAlignment('center');
+}
+
+function saveCatalogImageToDrive_(base64Data, mimeType, fileName) {
+  const folderName = 'Catalogo_Rotulados_Imagenes';
+  const folders = DriveApp.getFoldersByName(folderName);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+  const bytes = Utilities.base64Decode(base64Data);
+  const blob = Utilities.newBlob(bytes, mimeType, fileName);
+  const file = folder.createFile(blob);
+
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return `https://drive.google.com/uc?export=view&id=${file.getId()}`;
 }
