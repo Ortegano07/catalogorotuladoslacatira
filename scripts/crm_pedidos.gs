@@ -3,6 +3,7 @@
  * - Pestaña "Pedidos": 1 fila por pedido (con formato tabla y seguimiento a 7 días).
  * - Pestaña "Detalle_Pedidos": 1 fila por producto del pedido.
  * - Pestaña "Catalogo_Rotulados": catálogo autoalimentado vía cargar-rotulado.html + token.
+ * - Acciones POST admin: agregar_rotulado, editar_rotulado, eliminar_rotulado.
  * - Seguimiento: activar trigger diario en enviarSeguimientos7Dias().
  */
 const SHEET_PEDIDOS = 'Pedidos';
@@ -23,23 +24,48 @@ function parsePrice_(value, fallback) {
   return isFinite(num) && cleaned !== '' ? num : fallback;
 }
 
+function jsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function findCatalogRowByCode_(sheet, codigoBuscado) {
+  const target = String(codigoBuscado || '').trim();
+  if (!target || sheet.getLastRow() < 2) return -1;
+  const codes = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < codes.length; i++) {
+    if (String(codes[i][0] || '').trim() === target) {
+      return i + 2;
+    }
+  }
+  return -1;
+}
+
 function doGet(e) {
   const action = String((e && e.parameter && e.parameter.action) || '').trim();
 
-  if (action === 'catalogo') {
+  if (action === 'catalogo' || action === 'catalogo_admin') {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(SHEET_CATALOGO);
     if (!sheet || sheet.getLastRow() < 2) {
-      return ContentService
-        .createTextOutput(JSON.stringify({ ok: true, productos: [], items: [] }))
-        .setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({ ok: true, productos: [], items: [] });
     }
 
-    const lastCol = Math.max(sheet.getLastColumn(), 9);
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.min(lastCol, 9)).getValues();
+    const includeInactive = action === 'catalogo_admin';
+    const lastCol = Math.min(Math.max(sheet.getLastColumn(), 9), 9);
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastCol).getValues();
+
     const productos = rows
-      .filter(r => String(r[0] || 'SI').trim().toUpperCase() !== 'NO' && (r[1] || r[2]))
-      .map(r => {
+      .map((r, idx) => ({ r, rowIndex: idx + 2 }))
+      .filter(({ r }) => {
+        const activo = String(r[0] || 'SI').trim().toUpperCase();
+        const hasIdentity = Boolean(r[1] || r[2]);
+        if (!hasIdentity) return false;
+        return includeInactive ? true : activo !== 'NO';
+      })
+      .map(({ r, rowIndex }) => {
+        const activo = String(r[0] || 'SI').trim().toUpperCase() === 'NO' ? 'NO' : 'SI';
         const codigo = String(r[1] || '').trim();
         const nombre = String(r[2] || '').trim();
         const marca = String(r[3] || 'OTROS').trim().toUpperCase();
@@ -51,6 +77,8 @@ function doGet(e) {
 
         return {
           id: codigo || nombre,
+          fila: rowIndex,
+          activo,
           codigo,
           nombre,
           nombreCompleto: `ROTULADO ${nombre}`.trim(),
@@ -68,9 +96,7 @@ function doGet(e) {
         };
       });
 
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: true, productos, items: productos }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({ ok: true, productos, items: productos });
   }
 
   return ContentService
@@ -84,42 +110,120 @@ function doPost(e) {
     const data = JSON.parse(raw);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    if (data.action === 'agregar_rotulado') {
+    const isCatalogAction =
+      data.action === 'agregar_rotulado' ||
+      data.action === 'editar_rotulado' ||
+      data.action === 'eliminar_rotulado';
+
+    if (isCatalogAction) {
       const expectedToken = PropertiesService.getScriptProperties().getProperty('CATALOG_ADMIN_TOKEN') || '';
       if (!expectedToken || data.token !== expectedToken) {
-        return ContentService
-          .createTextOutput(JSON.stringify({ ok: false, error: 'Token no autorizado.' }))
-          .setMimeType(ContentService.MimeType.JSON);
+        return jsonResponse_({ ok: false, error: 'Token no autorizado.' });
       }
-
-      let imagenUrl = String(data.imagen_url || '').trim();
-      if (data.imagen_base64) {
-        imagenUrl = saveCatalogImageToDrive_(
-          data.imagen_base64,
-          data.imagen_mime || 'image/jpeg',
-          data.imagen_nombre || `${data.codigo || 'rotulado'}.jpg`
-        );
-      }
-
-      const precioDetal = parsePrice_(data.precio_detal, 0);
-      const precioMayor = parsePrice_(data.precio_mayor, 0);
 
       const sheetCatalogo = ensureCatalogoSheet_(ss);
-      sheetCatalogo.appendRow([
-        String(data.activo || 'SI').trim().toUpperCase(),
-        String(data.codigo || '').trim(),
-        String(data.nombre || '').trim(),
-        String(data.marca || 'OTROS').trim().toUpperCase(),
-        String(data.tipo || 'Estándar').trim(),
-        precioDetal,
-        precioMayor,
-        imagenUrl,
-        String(data.nota || '').trim()
-      ]);
 
-      return ContentService
-        .createTextOutput(JSON.stringify({ ok: true, imagen_url: imagenUrl }))
-        .setMimeType(ContentService.MimeType.JSON);
+      if (data.action === 'agregar_rotulado') {
+        let imagenUrl = String(data.imagen_url || '').trim();
+        if (data.imagen_base64) {
+          imagenUrl = saveCatalogImageToDrive_(
+            data.imagen_base64,
+            data.imagen_mime || 'image/jpeg',
+            data.imagen_nombre || `${data.codigo || 'rotulado'}.jpg`
+          );
+        }
+
+        const precioDetal = parsePrice_(data.precio_detal, 0);
+        const precioMayor = parsePrice_(data.precio_mayor, 0);
+
+        sheetCatalogo.appendRow([
+          String(data.activo || 'SI').trim().toUpperCase() === 'NO' ? 'NO' : 'SI',
+          String(data.codigo || '').trim(),
+          String(data.nombre || '').trim(),
+          String(data.marca || 'OTROS').trim().toUpperCase(),
+          String(data.tipo || 'Estándar').trim(),
+          precioDetal,
+          precioMayor,
+          imagenUrl,
+          String(data.nota || '').trim()
+        ]);
+
+        return jsonResponse_({ ok: true, imagen_url: imagenUrl });
+      }
+
+      if (data.action === 'editar_rotulado') {
+        const codigoOriginal = String(data.codigo_original || data.codigo || '').trim();
+        let rowIndex = Number(data.fila || 0);
+        if (!(rowIndex >= 2 && rowIndex <= sheetCatalogo.getLastRow())) {
+          rowIndex = findCatalogRowByCode_(sheetCatalogo, codigoOriginal);
+        }
+        if (rowIndex < 2) {
+          return jsonResponse_({ ok: false, error: 'No se encontró el rotulado a editar.' });
+        }
+
+        const currentRow = sheetCatalogo.getRange(rowIndex, 1, 1, 9).getValues()[0];
+        let imagenUrl = data.imagen_url !== undefined
+          ? String(data.imagen_url || '').trim()
+          : String(currentRow[7] || '').trim();
+
+        if (data.imagen_base64) {
+          imagenUrl = saveCatalogImageToDrive_(
+            data.imagen_base64,
+            data.imagen_mime || 'image/jpeg',
+            data.imagen_nombre || `${data.codigo || codigoOriginal || 'rotulado'}.jpg`
+          );
+        }
+
+        const activo = data.activo !== undefined
+          ? (String(data.activo).trim().toUpperCase() === 'NO' ? 'NO' : 'SI')
+          : (String(currentRow[0] || 'SI').trim().toUpperCase() === 'NO' ? 'NO' : 'SI');
+        const codigo = String(data.codigo !== undefined ? data.codigo : currentRow[1]).trim();
+        const nombre = String(data.nombre !== undefined ? data.nombre : currentRow[2]).trim();
+        const marca = String(data.marca !== undefined ? data.marca : currentRow[3]).trim().toUpperCase();
+        const tipo = String(data.tipo !== undefined ? data.tipo : currentRow[4]).trim();
+        const precioDetal = data.precio_detal !== undefined
+          ? parsePrice_(data.precio_detal, 0)
+          : parsePrice_(currentRow[5], 0);
+        const precioMayor = data.precio_mayor !== undefined
+          ? parsePrice_(data.precio_mayor, 0)
+          : parsePrice_(currentRow[6], 0);
+        const nota = data.nota !== undefined
+          ? String(data.nota || '').trim()
+          : String(currentRow[8] || '').trim();
+
+        sheetCatalogo.getRange(rowIndex, 1, 1, 9).setValues([[
+          activo,
+          codigo,
+          nombre,
+          marca || 'OTROS',
+          tipo || 'Estándar',
+          precioDetal,
+          precioMayor,
+          imagenUrl,
+          nota
+        ]]);
+
+        return jsonResponse_({ ok: true, fila: rowIndex, imagen_url: imagenUrl });
+      }
+
+      if (data.action === 'eliminar_rotulado') {
+        const codigo = String(data.codigo || '').trim();
+        let rowIndex = Number(data.fila || 0);
+        if (!(rowIndex >= 2 && rowIndex <= sheetCatalogo.getLastRow())) {
+          rowIndex = findCatalogRowByCode_(sheetCatalogo, codigo);
+        }
+        if (rowIndex < 2) {
+          return jsonResponse_({ ok: false, error: 'No se encontró el rotulado a eliminar.' });
+        }
+
+        if (data.permanente === true) {
+          sheetCatalogo.deleteRow(rowIndex);
+          return jsonResponse_({ ok: true, eliminado: 'permanente', fila: rowIndex });
+        }
+
+        sheetCatalogo.getRange(rowIndex, 1).setValue('NO');
+        return jsonResponse_({ ok: true, eliminado: 'inactivo', fila: rowIndex });
+      }
     }
 
     const sheetPedidos = ensurePedidosSheet_(ss);
@@ -178,13 +282,9 @@ function doPost(e) {
       sheetDetalle.getRange(dRow, 8, 1, 2).setNumberFormat('$#,##0.00');
     });
 
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: true, pedido_id: orderId }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({ ok: true, pedido_id: orderId });
   } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({ ok: false, error: String(err) });
   }
 }
 

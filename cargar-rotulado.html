@@ -20,17 +20,19 @@
       --ok-fg: #166534;
       --err-bg: #fee2e2;
       --err-fg: #991b1b;
+      --edit-bg: #fef9c3;
+      --edit-fg: #854d0e;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: 'Outfit', system-ui, sans-serif;
       background: var(--bg);
       color: var(--black);
-      padding: 20px 14px 40px;
+      padding: 20px 14px 48px;
     }
     .wrap {
-      max-width: 680px;
+      max-width: 960px;
       margin: 0 auto;
       background: var(--surface);
       border-radius: 16px;
@@ -46,6 +48,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-wrap: wrap;
     }
     .head h1 {
       margin: 0;
@@ -69,6 +72,7 @@
     .back-link:hover { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
     form { padding: 24px; display: grid; gap: 14px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 6px; }
     label { font-size: 0.88rem; font-weight: 700; }
     .req { color: #b91c1c; }
@@ -88,6 +92,20 @@
       background: #fff;
       box-shadow: 0 0 0 3px rgba(250, 253, 61, 0.5);
     }
+    .edit-banner {
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--edit-bg);
+      color: var(--edit-fg);
+      font-weight: 700;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .edit-banner[hidden] { display: none; }
     .dropzone {
       border: 2px dashed #9ca3af;
       border-radius: 12px;
@@ -143,6 +161,8 @@
     .btn-primary { background: var(--yellow); color: var(--black); flex: 1 1 220px; }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-secondary { background: #e4e4e7; color: var(--black); }
+    .btn-danger { background: #fee2e2; color: #991b1b; padding: 7px 11px; font-size: 0.82rem; border-radius: 8px; }
+    .btn-edit { background: var(--yellow); color: var(--black); padding: 7px 11px; font-size: 0.82rem; border-radius: 8px; }
     .status {
       padding: 12px 14px;
       border-radius: 10px;
@@ -152,20 +172,75 @@
     }
     .status.ok { display: block; background: var(--ok-bg); color: var(--ok-fg); }
     .status.err { display: block; background: var(--err-bg); color: var(--err-fg); }
-    @media (max-width: 580px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Panel de gestión */
+    .admin-panel {
+      border-top: 2px solid #e4e4e7;
+      padding: 24px;
+      background: #fafafa;
+    }
+    .admin-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .admin-head h2 { margin: 0; font-size: 1.2rem; }
+    .admin-meta { font-size: 0.86rem; color: var(--muted); margin-bottom: 12px; }
+    .table-wrap {
+      overflow-x: auto;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th {
+      background: var(--black);
+      color: var(--yellow);
+      text-align: left;
+      padding: 10px 12px;
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #ececef;
+      vertical-align: middle;
+    }
+    .thumb-mini {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #e4e4e7;
+      background: #141414;
+    }
+    .pill-si { background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .pill-no { background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+
+    @media (max-width: 680px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header class="head">
       <div>
-        <h1>Alta de Rotulado</h1>
+        <h1>Alta y Gestión de Rotulados</h1>
         <p>Impormotos La Catira · Autoalimentación del catálogo</p>
       </div>
       <a class="back-link" href="index.html">Ver catálogo</a>
     </header>
 
     <form id="altaForm" novalidate>
+      <div class="edit-banner" id="editBanner" hidden>
+        <span id="editBannerText">Modo edición</span>
+        <button type="button" class="btn-mini" id="cancelEditBtn">Cancelar edición</button>
+      </div>
+
       <div class="field">
         <label for="token">Token de carga <span class="req">*</span></label>
         <input type="password" id="token" required autocomplete="off" placeholder="Ingresa el token interno de carga">
@@ -231,7 +306,7 @@
       </div>
 
       <div class="field">
-        <label for="imagenFile">Imagen del rotulado <span class="req">*</span></label>
+        <label for="imagenFile">Imagen del rotulado <span id="imgReq" class="req">*</span></label>
         <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Arrastra una imagen o toca para seleccionar">
           <strong>Arrastra la imagen aquí o toca para elegirla</strong>
           <span>PC y teléfono · JPG, PNG o WEBP (se optimiza automáticamente)</span>
@@ -244,7 +319,7 @@
           <button type="button" class="btn-mini" id="removeImgBtn">Quitar</button>
         </div>
 
-        <input type="text" id="imagenUrl" placeholder="O pega una ruta/URL existente (ej: assets/productos/1070204009.jpg)">
+        <input type="text" id="imagenUrl" placeholder="O pega una ruta/URL existente (ej: https://lh3.googleusercontent.com/d/...)">
       </div>
 
       <div class="field">
@@ -259,6 +334,47 @@
         <button type="button" class="btn-secondary" id="clearBtn">Limpiar campos</button>
       </div>
     </form>
+
+    <section class="admin-panel" id="adminCatalogPanel">
+      <div class="admin-head">
+        <h2>Rotulados en Catalogo_Rotulados</h2>
+        <button type="button" class="btn-secondary" id="btnRefreshCatalog">Actualizar lista</button>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:12px;">
+        <input type="search" id="filterQuery" placeholder="Buscar por código, nombre o nota...">
+        <select id="filterBrand">
+          <option value="">Todas las marcas</option>
+        </select>
+        <select id="filterStatus">
+          <option value="TODOS">Todos (SI / NO)</option>
+          <option value="SI">Solo activos (SI)</option>
+          <option value="NO">Solo inactivos (NO)</option>
+        </select>
+      </div>
+
+      <div class="admin-meta" id="adminMeta">Cargando rotulados...</div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Img</th>
+              <th>Estado</th>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Marca</th>
+              <th>Tipo</th>
+              <th>Detal / Mayor</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="catalogAdminBody">
+            <tr><td colspan="8" style="text-align:center;padding:16px;">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -271,9 +387,31 @@
       const form = $('altaForm');
       const statusBox = $('statusBox');
       const submitBtn = $('submitBtn');
+      const editBanner = $('editBanner');
+      const editBannerText = $('editBannerText');
+      const imgReq = $('imgReq');
+
+      let adminItems = [];
+      let editingItem = null;
+      let uploadedImage = null;
 
       const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
       if (savedToken) $('token').value = savedToken;
+
+      const norm = (s) => String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
 
       function showStatus(type, msg) {
         statusBox.className = 'status ' + type;
@@ -285,7 +423,6 @@
       const previewBox = $('previewBox');
       const previewImg = $('previewImg');
       const previewMeta = $('previewMeta');
-      let uploadedImage = null;
 
       function clearUploadedImage() {
         uploadedImage = null;
@@ -293,6 +430,35 @@
         previewImg.removeAttribute('src');
         previewMeta.textContent = '';
         previewBox.classList.remove('is-visible');
+      }
+
+      function setEditingMode(item) {
+        editingItem = item || null;
+        clearUploadedImage();
+
+        if (!item) {
+          editBanner.hidden = true;
+          submitBtn.textContent = 'Guardar en catálogo';
+          imgReq.textContent = '*';
+          return;
+        }
+
+        $('codigo').value = item.codigo || '';
+        $('nombre').value = item.nombre || '';
+        $('marca').value = item.marca || 'OTROS';
+        $('tipo').value = item.tipo || 'Estándar';
+        $('activo').value = item.activo || 'SI';
+        $('precioDetal').value = item.precioDetal ?? 12;
+        $('precioMayor').value = item.precioMayor ?? 9.5;
+        $('imagenUrl').value = item.imagen_url || item.imagen || '';
+        $('nota').value = item.nota || '';
+
+        editBanner.hidden = false;
+        editBannerText.textContent = `Editando fila #${item.fila} (${item.codigo} · ${item.nombre})`;
+        submitBtn.textContent = 'Guardar cambios';
+        imgReq.textContent = '';
+        statusBox.className = 'status';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
       async function handleImageFile(file) {
@@ -363,21 +529,171 @@
       });
       $('removeImgBtn').addEventListener('click', clearUploadedImage);
 
+      $('cancelEditBtn').addEventListener('click', () => {
+        const tokenVal = $('token').value;
+        form.reset();
+        $('token').value = tokenVal;
+        $('precioDetal').value = '12';
+        $('precioMayor').value = '9.5';
+        setEditingMode(null);
+      });
+
       $('clearBtn').addEventListener('click', () => {
         const tokenVal = $('token').value;
         form.reset();
-        clearUploadedImage();
         $('token').value = tokenVal;
         $('precioDetal').value = '12';
         $('precioMayor').value = '9.5';
         statusBox.className = 'status';
+        setEditingMode(null);
+      });
+
+      function renderBrands() {
+        const sel = $('filterBrand');
+        const prev = sel.value;
+        const brands = [...new Set(adminItems.map(x => x.marca).filter(Boolean))].sort();
+        sel.innerHTML = '<option value="">Todas las marcas</option>' +
+          brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+        sel.value = brands.includes(prev) ? prev : '';
+      }
+
+      function renderTable() {
+        const q = norm($('filterQuery').value);
+        const brand = $('filterBrand').value;
+        const status = $('filterStatus').value;
+        const tbody = $('catalogAdminBody');
+
+        const filtered = adminItems.filter(item => {
+          if (status !== 'TODOS' && item.activo !== status) return false;
+          if (brand && item.marca !== brand) return false;
+          if (q) {
+            const hay = norm(`${item.codigo} ${item.nombre} ${item.marca} ${item.tipo} ${item.nota}`);
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        $('adminMeta').textContent = `Mostrando ${filtered.length} de ${adminItems.length} rotulados en Catalogo_Rotulados.`;
+
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:16px;">Sin resultados con ese filtro.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(item => {
+          const pill = item.activo === 'NO'
+            ? '<span class="pill-no">NO</span>'
+            : '<span class="pill-si">SI</span>';
+          const imgSrc = escapeHtml(item.imagen || item.imagen_url || '');
+          return `
+            <tr>
+              <td>${imgSrc ? `<img class="thumb-mini" src="${imgSrc}" alt="${escapeHtml(item.nombre)}" loading="lazy">` : '—'}</td>
+              <td>${pill}</td>
+              <td><strong>${escapeHtml(item.codigo)}</strong></td>
+              <td>${escapeHtml(item.nombre)}</td>
+              <td>${escapeHtml(item.marca)}</td>
+              <td>${escapeHtml(item.tipo)}</td>
+              <td>$${escapeHtml(item.precioDetal)} / $${escapeHtml(item.precioMayor)}</td>
+              <td>
+                <div class="row-actions">
+                  <button type="button" class="btn-edit js-edit" data-fila="${item.fila}">Editar</button>
+                  <button type="button" class="btn-danger js-del" data-fila="${item.fila}" data-codigo="${escapeHtml(item.codigo)}">Eliminar</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function loadAdminCatalog() {
+        $('adminMeta').textContent = 'Cargando rotulados...';
+        try {
+          const res = await fetch(`${CRM_WEBHOOK_URL}?action=catalogo_admin&_=${Date.now()}`, { cache: 'no-store' });
+          const data = await res.json();
+          adminItems = Array.isArray(data?.productos) ? data.productos : [];
+          renderBrands();
+          renderTable();
+        } catch (err) {
+          $('adminMeta').textContent = 'No se pudo cargar la lista de rotulados.';
+          $('catalogAdminBody').innerHTML = `<tr><td colspan="8" style="text-align:center;padding:16px;color:#991b1b;">${escapeHtml(err.message || String(err))}</td></tr>`;
+        }
+      }
+
+      async function postAdmin(payload) {
+        const res = await fetch(CRM_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      }
+
+      $('btnRefreshCatalog').addEventListener('click', loadAdminCatalog);
+      $('filterQuery').addEventListener('input', renderTable);
+      $('filterBrand').addEventListener('change', renderTable);
+      $('filterStatus').addEventListener('change', renderTable);
+
+      $('catalogAdminBody').addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('.js-edit');
+        const delBtn = e.target.closest('.js-del');
+
+        if (editBtn) {
+          const fila = Number(editBtn.dataset.fila);
+          const item = adminItems.find(x => Number(x.fila) === fila);
+          if (item) setEditingMode(item);
+          return;
+        }
+
+        if (delBtn) {
+          const token = $('token').value.trim();
+          if (!token) {
+            showStatus('err', 'Ingresa el token de carga antes de eliminar.');
+            $('token').focus();
+            return;
+          }
+          const fila = Number(delBtn.dataset.fila);
+          const codigo = delBtn.dataset.codigo;
+          const permanente = window.confirm(
+            `¿Eliminar PERMANENTEMENTE el rotulado ${codigo} de la hoja?\n\nAceptar = Borrar fila definitivamente\nCancelar = Solo ocultar (marcar activo = NO)`
+          );
+          if (!permanente && !window.confirm(`¿Marcar el rotulado ${codigo} como inactivo (NO) para ocultarlo del catálogo?`)) {
+            return;
+          }
+
+          delBtn.disabled = true;
+          try {
+            const resp = await postAdmin({
+              action: 'eliminar_rotulado',
+              token,
+              fila,
+              codigo,
+              permanente
+            });
+            if (!resp || !resp.ok) {
+              throw new Error((resp && resp.error) || 'No se pudo eliminar.');
+            }
+            localStorage.setItem(TOKEN_STORAGE_KEY, token);
+            if (editingItem && Number(editingItem.fila) === fila) setEditingMode(null);
+            showStatus('ok', permanente
+              ? `Rotulado ${codigo} eliminado permanentemente.`
+              : `Rotulado ${codigo} marcado como NO (oculto).`
+            );
+            await loadAdminCatalog();
+          } catch (err) {
+            showStatus('err', 'Error al eliminar: ' + (err.message || String(err)));
+          } finally {
+            delBtn.disabled = false;
+          }
+        }
       });
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const manualUrl = $('imagenUrl').value.trim();
+        const isEditing = Boolean(editingItem);
+
         const payload = {
-          action: 'agregar_rotulado',
+          action: isEditing ? 'editar_rotulado' : 'agregar_rotulado',
           token: $('token').value.trim(),
           activo: $('activo').value,
           codigo: $('codigo').value.trim(),
@@ -390,12 +706,17 @@
           nota: $('nota').value.trim()
         };
 
+        if (isEditing) {
+          payload.fila = editingItem.fila;
+          payload.codigo_original = editingItem.codigo;
+        }
+
         if (
           !payload.token ||
           !payload.codigo ||
           !payload.nombre ||
           !payload.marca ||
-          (!uploadedImage && !manualUrl) ||
+          (!isEditing && !uploadedImage && !manualUrl) ||
           !Number.isFinite(payload.precio_detal) ||
           payload.precio_detal <= 0
         ) {
@@ -410,31 +731,34 @@
         }
 
         submitBtn.disabled = true;
-        showStatus('ok', 'Guardando rotulado...');
+        showStatus('ok', isEditing ? 'Guardando cambios...' : 'Guardando rotulado...');
 
         try {
-          const res = await fetch(CRM_WEBHOOK_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
-          });
-          const data = await res.json();
+          const data = await postAdmin(payload);
           if (!data || !data.ok) {
             throw new Error((data && data.error) || 'Token inválido o error al guardar.');
           }
           localStorage.setItem(TOKEN_STORAGE_KEY, payload.token);
-          showStatus('ok', `Rotulado ${payload.codigo} (${payload.nombre}) guardado en Catalogo_Rotulados.`);
-          $('codigo').value = '';
-          $('nombre').value = '';
-          $('imagenUrl').value = '';
-          $('nota').value = '';
-          clearUploadedImage();
+          showStatus('ok', isEditing
+            ? `Rotulado ${payload.codigo} actualizado en Catalogo_Rotulados.`
+            : `Rotulado ${payload.codigo} (${payload.nombre}) guardado en Catalogo_Rotulados.`
+          );
+
+          const tokenVal = $('token').value;
+          form.reset();
+          $('token').value = tokenVal;
+          $('precioDetal').value = '12';
+          $('precioMayor').value = '9.5';
+          setEditingMode(null);
+          await loadAdminCatalog();
         } catch (err) {
           showStatus('err', 'No se pudo guardar: ' + (err.message || String(err)));
         } finally {
           submitBtn.disabled = false;
         }
       });
+
+      loadAdminCatalog();
     })();
   </script>
 </body>
